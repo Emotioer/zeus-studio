@@ -10,12 +10,13 @@ import subprocess
 _MODEL = None
 
 def _extract_wav(src, workdir):
+    os.makedirs(workdir, exist_ok=True)
     wav = os.path.join(workdir, "stt_src.wav")
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", src, "-vn",
                     "-ac", "1", "-ar", "16000", wav], check=True)
     return wav
 
-def transcribe(src, workdir, model_size="tiny", lang=None):
+def transcribe(src, workdir, model_size="small", lang=None):
     """Returns {"segments": [{start,end,text}], "words": [{word,start,end}], "engine": str}."""
     try:
         from faster_whisper import WhisperModel

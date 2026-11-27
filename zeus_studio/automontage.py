@@ -26,11 +26,13 @@ def detect_cuts(src, threshold=0.35):
             re.finditer(r"pts_time:([0-9.]+).*(?:lavfi\.scdet\.score=([0-9.]+))", r.stderr)]
     return sorted(set(cuts))
 
-def pick_moments(src, total, max_clip=58.0, seg_len=(1.6, 3.4), cuts=None):
-    """Energy-ranked windows snapped to scene cuts. Returns [(start, end)]."""
-    t, env = audio.energy_envelope(src + ".wav" if False else src)
+def pick_moments(src, total, max_clip=None, seg_len=(1.6, 4.0), cuts=None,
+                 keep_ratio=0.55):
+    """Smarter picking: scene segments scored by loudness AND liveliness
+    (energy variance = speech/action), keep the strongest keep_ratio share."""
+    t, env = audio.energy_envelope(src)
     if len(env) == 0:
-        return [(0, min(total, max_clip))]
+        return [(0, min(total, 58.0))]
     import numpy as np
     bounds = sorted(set([0.0] + (cuts or []) + [total]))
     bounds = [b for b in bounds if 0 <= b <= total]
@@ -40,19 +42,54 @@ def pick_moments(src, total, max_clip=58.0, seg_len=(1.6, 3.4), cuts=None):
         if b - a < 1.2:
             continue
         m = (t >= a) & (t < b)
-        score = float(env[m].mean()) if m.any() else 0.0
-        cands.append((score, a, min(b, a + seg_len[1])))
-    cands.sort(key=lambda c: -c[0])
-    picked, covered = [], 0.0
-    for score, a, b in cands:
-        if covered >= max_clip:
-            break
-        b = min(b, a + max(seg_len[0], b - a))
-        picked.append((a, b)); covered += b - a
-    return sorted(picked)
+        if not m.any():
+            continue
+        seg_env = env[m]
+        score = float(seg_env.mean()) * (1.0 + float(seg_env.std()))
+        cands.append((score, a, b))
+    if len(cands) < 3:
+        # few/no scene cuts (slideshows, single take): score fixed windows
+        cands = []
+        win, step = 4.0, 4.0  # non-overlapping: no duplicated footage across reels
+        a = 0.0
+        while a + 1.2 <= total:
+            b = min(a + win, total)
+            m = (t >= a) & (t < b)
+            if m.any():
+                seg_env = env[m]
+                score = float(seg_env.mean()) * (1.0 + float(seg_env.std()))
+                cands.append((score, a, b))
+            a += step
+    if not cands:
+        return [(0, min(total, 58.0))]
+    scores = np.array([c[0] for c in cands])
+    floor = np.percentile(scores, 100 * (1 - keep_ratio))
+    picked = [(a, min(b, a + seg_len[1])) for s, a, b in cands if s >= floor]
+    picked.sort()
+    if max_clip:
+        out, covered = [], 0.0
+        for a, b in picked:
+            if covered >= max_clip:
+                break
+            b = min(b, a + (max_clip - covered))
+            out.append((a, b)); covered += b - a
+        picked = out
+    return picked
 
-def auto_reel(src, cfg, workdir, out_path, do_stt=True, translate_to=None,
-              music="drone"):
+def group_reels(moments, reel_len=40.0):
+    """Group consecutive picked moments into reels of ~reel_len seconds."""
+    reels, cur, acc = [], [], 0.0
+    for (a, b) in moments:
+        if acc + (b - a) > reel_len and cur:
+            reels.append(cur); cur, acc = [], 0.0
+        cur.append((a, b)); acc += b - a
+    if cur:
+        reels.append(cur)
+    return reels
+
+def auto_reels(src, cfg, workdir, out_pattern, do_stt=True, translate_to=None,
+               music="drone", reel_len=40.0, model_size="small"):
+    """Long video -> MULTIPLE reels. out_pattern like 'out/auto_%d.mp4'."""
     os.makedirs(workdir, exist_ok=True)
     wav = os.path.join(workdir, "auto_src.wav")
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", src, "-vn", "-ac", "1",
@@ -60,6 +97,34 @@ def auto_reel(src, cfg, workdir, out_path, do_stt=True, translate_to=None,
     total = _probe_duration(src)
     cuts = detect_cuts(src)
     moments = pick_moments(wav, total, cuts=cuts)
+    reels = group_reels(moments, reel_len=reel_len)
+    results = []
+    for i, group in enumerate(reels, 1):
+        out_path = out_pattern % i if "%" in out_pattern else out_pattern
+        r = _one_reel(src, wav, group, cfg, workdir + "/reel_%d" % i, out_path,
+                      do_stt=do_stt, translate_to=translate_to, music=music,
+                      model_size=model_size)
+        r["reel"] = i
+        results.append(r)
+    return {"reels": results, "cuts_found": len(cuts), "reel_count": len(reels)}
+
+def auto_reel(src, cfg, workdir, out_path, do_stt=True, translate_to=None,
+              music="drone", model_size="small", moments=None):
+    os.makedirs(workdir, exist_ok=True)
+    wav = os.path.join(workdir, "auto_src.wav")
+    if not os.path.exists(wav):
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", src, "-vn", "-ac", "1",
+                        "-ar", "44100", wav], check=True)
+    total = _probe_duration(src)
+    if moments is None:
+        cuts = detect_cuts(src)
+        moments = pick_moments(wav, total, max_clip=58.0, cuts=cuts)
+    return _one_reel(src, wav, moments, cfg, workdir, out_path, do_stt=do_stt,
+                     translate_to=translate_to, music=music, model_size=model_size)
+
+def _one_reel(src, wav, moments, cfg, workdir, out_path, do_stt=True,
+              translate_to=None, music="drone", model_size="small"):
+    os.makedirs(workdir, exist_ok=True)
 
     # 1. cut + concat the montage
     seg_files = []
@@ -96,10 +161,10 @@ def auto_reel(src, cfg, workdir, out_path, do_stt=True, translate_to=None,
     subprocess.run(cmd, check=True)
 
     # 3. STT -> timed words -> (optional) translation
-    result = {"moments": moments, "cuts_found": len(cuts), "montage": mont}
+    result = {"moments": moments, "montage": mont}
     overlays = []
     if do_stt:
-        tr = stt.transcribe(maudio, workdir)
+        tr = stt.transcribe(maudio, workdir, model_size=model_size)
         result["stt_engine"] = tr.get("engine")
         words = tr.get("words", [])
         if translate_to:

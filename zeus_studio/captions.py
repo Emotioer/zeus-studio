@@ -106,6 +106,73 @@ CAPTION_STYLES = {
         stroke=3, stroke_color="#1A0000", y=0.58, box=None, anim="flicker",
         glow=(160, 0, 0, 130), blur=1.2,
     ),
+    "neon": dict(
+        desc="Cyber neon: cyan glow, magenta pop word",
+        font="auto_black", size=84, color="#00FFEA", accent="#FF00A8",
+        stroke=2, stroke_color="#001A1A", y=0.58, box=None, anim="karaoke",
+        glow=(0, 255, 234, 110),
+    ),
+    "fire": dict(
+        desc="Burning orange with ember glow",
+        font="auto_black", size=88, color="#FF6B00", accent="#FFD000",
+        stroke=4, stroke_color="#2A0800", y=0.58, box=None, anim="pop",
+        glow=(255, 60, 0, 130),
+    ),
+    "ice": dict(
+        desc="Frozen blue-white with cold glow",
+        font="auto_black", size=86, color="#B8F1FF", accent="#FFFFFF",
+        stroke=3, stroke_color="#002233", y=0.58, box=None, anim="fade",
+        glow=(120, 220, 255, 110),
+    ),
+    "outline": dict(
+        desc="No fill, just a bold white contour",
+        font="auto_black", size=90, color=(0, 0, 0, 0), accent=(0, 0, 0, 0),
+        stroke=5, stroke_color="#FFFFFF", y=0.58, box=None, anim="fade",
+    ),
+    "comic": dict(
+        desc="Black on yellow comic burst box",
+        font="auto_black", size=76, color="#141414", accent="#B00020",
+        stroke=0, stroke_color="#000000", y=0.60,
+        box=dict(fill=(255, 214, 0, 245), pad=30, radius=8), anim="pop",
+    ),
+    "news": dict(
+        desc="Breaking-news red lower third",
+        font="auto_bold", size=56, color="#FFFFFF", accent="#FFE600",
+        stroke=0, stroke_color="#000000", y=0.80,
+        box=dict(fill=(200, 16, 32, 235), pad=26, radius=6), anim="fade",
+    ),
+    "terminal": dict(
+        desc="Hacker terminal: green mono on dark band",
+        font="mono", size=54, color="#33FF33", accent="#ADFF2F",
+        stroke=0, stroke_color="#000000", y=0.66,
+        box=dict(fill=(0, 12, 0, 210), pad=24, radius=4), anim="fade",
+    ),
+    "sticker": dict(
+        desc="Die-cut sticker: white with fat black rim, tilted",
+        font="auto_black", size=88, color="#FFFFFF", accent="#FF3B3B",
+        stroke=12, stroke_color="#0A0A0A", y=0.56, box=None, anim="pop", rotate=-2,
+    ),
+    "royal": dict(
+        desc="Majestic gold with a crown-warm glow",
+        font="auto_black", size=90, color="#FFD700", accent="#FFF6C0",
+        stroke=4, stroke_color="#3A2A00", y=0.56, box=None, anim="fade",
+        glow=(255, 200, 40, 90),
+    ),
+    "retro": dict(
+        desc="70s warm orange, slight tilt",
+        font="auto_black", size=84, color="#FFB347", accent="#FF7F50",
+        stroke=4, stroke_color="#4A2C14", y=0.60, box=None, anim="fade", rotate=-2,
+    ),
+    "netflix": dict(
+        desc="Classic streamer subs: white, bottom, black rim",
+        font="auto_bold", size=62, color="#FFFFFF", accent="#FFFFFF",
+        stroke=6, stroke_color="#000000", y=0.86, box=None, anim="fade",
+    ),
+    "quote": dict(
+        desc="Quiet big quote, warm paper tone",
+        font="auto_regular", size=64, color="#F0EAD6", accent="#FFD700",
+        stroke=2, stroke_color="#1A1408", y=0.50, box=None, anim="fade",
+    ),
     "aswat_subs": dict(
         desc="Channel preset: yellow English subs, bottom, black rim",
         font="en_bold", size=64, color="#FFE600", accent="#FFE600",

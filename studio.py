@@ -18,7 +18,7 @@ from zeus_studio import contact_sheet, director, pipeline
 def main():
     ap = argparse.ArgumentParser(prog="zeus-studio")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("styles", "demo", "make", "edit", "auto", "stt", "translate", "stems"):
+    for name in ("styles", "demo", "make", "edit", "auto", "stt", "translate", "stems", "card"):
         p = sub.add_parser(name)
         p.add_argument("--describe", default="")
         p.add_argument("--config", default=None, help="JSON file overriding the director")
@@ -28,7 +28,11 @@ def main():
         p.add_argument("--workdir", default=None)
         p.add_argument("--to", default=None, help="translation target, e.g. en")
         p.add_argument("--text", default=None)
-        p.add_argument("--model", default="tiny", help="whisper model size")
+        p.add_argument("--model", default="small", help="whisper model size (small = good Arabic)")
+        p.add_argument("--kind", default="title", help="card kind: title/intro/cta/quote/lower_third")
+        p.add_argument("--text2", default=None)
+        p.add_argument("--multi", action="store_true", help="auto: output multiple reels")
+        p.add_argument("--reel-len", type=float, default=40.0)
     args = ap.parse_args()
 
     root = os.path.dirname(os.path.abspath(__file__))
@@ -68,11 +72,33 @@ def main():
 
     if args.cmd == "auto":
         from zeus_studio import automontage
-        res = automontage.auto_reel(args.input, cfg,
-                                    args.workdir or os.path.join(out_dir, "work_auto"),
-                                    args.out or os.path.join(out_dir, "auto_reel.mp4"),
-                                    translate_to=args.to)
+        if args.multi:
+            res = automontage.auto_reels(args.input, cfg,
+                                         args.workdir or os.path.join(out_dir, "work_auto"),
+                                         args.out or os.path.join(out_dir, "auto_reel_%d.mp4"),
+                                         translate_to=args.to, reel_len=args.reel_len,
+                                         model_size=args.model)
+        else:
+            res = automontage.auto_reel(args.input, cfg,
+                                        args.workdir or os.path.join(out_dir, "work_auto"),
+                                        args.out or os.path.join(out_dir, "auto_reel.mp4"),
+                                        translate_to=args.to, model_size=args.model)
         print(json.dumps(res, ensure_ascii=False, indent=2, default=str))
+        return
+
+    if args.cmd == "card":
+        from zeus_studio import templates
+        fn = templates.CARD_KINDS[args.kind]
+        out = args.out or os.path.join(out_dir, "card_%s.jpg" % args.kind)
+        if args.kind == "lower_third":
+            fn(out, args.text or "الاسم", args.text2)
+        elif args.kind == "quote":
+            fn(out, args.text or "اقتباس", args.text2)
+        elif args.kind == "intro":
+            fn(out, args.text, args.text2)
+        else:
+            fn(out, args.text or "العنوان", args.text2)
+        print("card:", out)
         return
 
     if args.cmd == "stt":

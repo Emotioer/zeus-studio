@@ -45,3 +45,21 @@ python3 studio.py demo                               # فيديو ديمو من 
 ## المتطلبات
 Python 3.10+, ffmpeg, `pip install -r requirements.txt`
 (الاختياري للمميزات الإضافية: faster-whisper للـSTT، deep-translator للترجمة، demucs للفصل بالذكاء الاصطناعي)
+
+
+## كروت جاهزة (templates)
+```
+python3 studio.py card --kind title --text "العنوان" --text2 "سطر تاني"
+python3 studio.py card --kind intro     # مقدمة الاستوديو
+python3 studio.py card --kind cta       # كارت تابعنا
+python3 studio.py card --kind quote --text "اقتباس" --text2 "الكاتب"
+python3 studio.py card --kind lower_third --text "الاسم" --text2 "الدور"
+```
+
+## ريلات متعددة من فيديو طويل
+```
+python3 studio.py auto --input long.mp4 --multi --reel-len 40
+# يطلّع auto_reel_1.mp4 و auto_reel_2.mp4 ... كل لحظات القوة متقسمة على ريلات
+```
+الاستوديو بيسمع الفيديو، بيختار أقوى اللحظات (صوت + حركة)، وبيقسمها ريلات من غير ما لحظة تتكرر في ريلين.
+كتابة الكلام (STT) شغالة بموديل whisper small افتراضيًا - أحسن للعربي.
