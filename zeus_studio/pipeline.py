@@ -70,7 +70,7 @@ def _render_scenes(scenes, durs, cfg, workdir):
 
 def _word_windows(scene, start, dur, cfg):
     """Caption overlay windows: [(text, style, highlight_idx, t0, t1)]."""
-    text = scene["caption_en"] if (cfg["caption_lang"] == "en" and scene.get("caption_en")) else scene["caption"]
+    text = scene["caption_en"] if (cfg.get("caption_lang") == "en" and scene.get("caption_en")) else scene["caption"]
     style = cfg["caption_style"]
     words = text.split()
     lead = 0.12

@@ -81,3 +81,24 @@ python3 studio.py thumbnail --input reel.mp4 --text "العنوان" --episode 1
 فورمات جاهزة: `--format horror-karaoke|hormozi-ar|podcast-clip|motivation|quick-fact|storytime|news-break|gaming-hype|doc-cinematic|vaporwave-edit`
 ثيمات الغلاف: `--theme classic|big|neon|gold|minimal`
 تحقق كامل: `python3 verify.py` و `python3 verify.py --heavy`
+
+## بوت تيليجرام (v0.5): @Zeus_ReelsBot
+الاستوديو اتغلّف بوت تيليجرام عام: ابعتلهم موضوع، يرجعلك ريل جاهز.
+
+```
+export BOT_TOKEN="توكن البوت من @BotFather"   # سرّي - متتحطش في الكود أبدًا
+python3 run_bot.py
+```
+
+الأوامر:
+- `/start` و `/help` - ترحيب وشرح بالمصري
+- `/story عمارة قديمة` أو أي رسالة نصية - يولّد قصة من الموضوع ويرندر ريل ويبعته فيديو + العنوان والهاشتاجات
+
+إعدادات البيئة (كلها اختيارية):
+- `BOT_TOKEN` (مطلوب) - توكن البوت
+- `RENDER_PRESET` (افتراضي `ultrafast`) - سرعة الرندر للسيرفرات المجانية
+- `RENDER_CRF` (افتراضي `26`) - جودة/حجم الفيديو
+- `MAX_SCENES` (افتراضي `5`) - طول القصة
+- `ZEUS_WORK` و `ZEUS_OUT` - مجلدات الشغل والمخرجات
+
+البوت بيرندر ريل واحد في نفس الوقت لكل شات (طابور انتظار)، وبيعتذر لو مشغول. الريل بيطلع 1080x1920 أقل من 16 ميجا - جاهز للنشر على طول.
