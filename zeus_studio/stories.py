@@ -32,12 +32,12 @@ def generate(seed=None, part_count=None):
     lines = [
         "في %s." % setting,
         twist + ".",
-        beats[0].format(sign=sign),
+        beats[0].format(sign=sign, obstacle=obstacle),
         beats[1],
         "وقفت جنب الباب... وسمعت صوت نفسي بيناديني بالاسم.",
     ]
     if len(lines) > 4:
-        lines.insert(3, rng.choice([b for b in BEATS[2]]).format(obstacle=obstacle))
+        lines.insert(3, rng.choice([b for b in BEATS[2]]).format(obstacle=obstacle, sign=sign))
     text = " ".join(lines)
     script = {
         "title": "حكاية مولّدة",

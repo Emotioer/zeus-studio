@@ -75,3 +75,9 @@ python3 studio.py voicefx --input vo.wav --preset deep    # صوت رعب: deep/
 python3 studio.py thumbnail --input reel.mp4 --text "العنوان" --episode 1
 ```
 وفي make: `--hook` يضيف هوك أوتوماتيك، `--bilingual` كابشن عربي + إنجليزي، `--voicefx deep` مؤثر على التعليق.
+
+## مكتبة القوالب (v0.4): 120 قالب
+`python3 -m zeus_studio.library` — 40 ستايل كابشن + 15 كارت + 32 هوك + 18 نهاية مشوّقة + 10 فورمات ريلز كاملة + 5 ثيمات غلاف.
+فورمات جاهزة: `--format horror-karaoke|hormozi-ar|podcast-clip|motivation|quick-fact|storytime|news-break|gaming-hype|doc-cinematic|vaporwave-edit`
+ثيمات الغلاف: `--theme classic|big|neon|gold|minimal`
+تحقق كامل: `python3 verify.py` و `python3 verify.py --heavy`

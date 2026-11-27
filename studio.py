@@ -41,6 +41,8 @@ def main():
         p.add_argument("--episode", default=None)
         p.add_argument("--per-part", type=int, default=4)
         p.add_argument("--preset", default="deep")
+        p.add_argument("--format", default=None, help="reel format preset (formats.FORMATS)")
+        p.add_argument("--theme", default="classic", help="thumbnail theme")
     args = ap.parse_args()
 
     root = os.path.dirname(os.path.abspath(__file__))
@@ -56,6 +58,9 @@ def main():
         cfg["bilingual"] = True
     if args.voicefx:
         cfg["voicefx"] = args.voicefx
+    if args.format:
+        from zeus_studio import formats as _fmts
+        cfg.update(_fmts.FORMATS[args.format])
     print("الخطة:", json.dumps(notes, ensure_ascii=False))
 
     if args.cmd == "styles":
@@ -182,7 +187,7 @@ def main():
         from zeus_studio import thumbnail
         out = args.out or os.path.join(out_dir, "thumbnail.jpg")
         thumbnail.make_thumbnail(out, args.text or "العنوان", src_video=args.input,
-                                 episode=args.episode)
+                                 episode=args.episode, theme=args.theme)
         print("غلاف جاهز:", out)
         return
 
