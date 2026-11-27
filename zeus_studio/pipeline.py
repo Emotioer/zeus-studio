@@ -41,12 +41,21 @@ def plan_scenes(script):
     return out
 
 def _narrate(scenes, cfg, workdir):
-    """TTS every scene. Returns (per-scene audio path, raw durations)."""
+    """TTS every scene. Returns (per-scene audio path, raw durations).
+
+    cfg["narration_override"] may map scene index -> pre-made audio file
+    (the native-voice relay); those scenes skip TTS entirely."""
+    override = cfg.get("narration_override") or {}
     paths, durs = [], []
+    engine = "edge-tts"
     for i, s in enumerate(scenes):
-        p = os.path.join(workdir, "vo_%02d.wav" % i)
-        got, engine = tts.speak(s["text"], p, lang="ar",
-                                edge_voice=cfg.get("tts_voice"))
+        if i in override and os.path.exists(override[i]):
+            got = override[i]
+            engine = "native-relay"
+        else:
+            p = os.path.join(workdir, "vo_%02d.wav" % i)
+            got, engine = tts.speak(s["text"], p, lang="ar",
+                                    edge_voice=cfg.get("tts_voice"))
         if cfg.get("voicefx"):
             from . import voicefx
             fx = os.path.join(workdir, "vo_fx_%02d.wav" % i)

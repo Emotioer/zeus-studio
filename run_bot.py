@@ -73,7 +73,33 @@ def _start_http_server():
                 payload = {"status": job["status"]}
                 if job["error"]:
                     payload["error"] = job["error"]
+                if job.get("note"):
+                    payload["note"] = job["note"]
                 _json_response(self, 200, payload)
+            elif path == "/api/templates":
+                if not self._authorized():
+                    return
+                from zeus_studio import formats
+                from bot.render_job import TEMPLATE_LABELS
+                items = [{"id": "auto", "label": "✨ اختارلي أحسن قالب"}]
+                items += [{"id": k, "label": TEMPLATE_LABELS.get(k, k)}
+                          for k in formats.FORMATS.keys()]
+                _json_response(self, 200, {"templates": items})
+            elif path == "/api/voices":
+                if not self._authorized():
+                    return
+                from bot import voices
+                from bot.native_relay import NATIVE_VOICE_ID
+                items = [{"id": NATIVE_VOICE_ID,
+                          "label": "فارا 🎙 (صوت طبيعي، بيتسجّل خصيصًا)"}]
+                items += [{"id": v, "label": l} for v, l in voices.MENU]
+                _json_response(self, 200, {"voices": items})
+            elif path == "/api/narration/pending":
+                if not self._authorized():
+                    return
+                from bot.native_relay import RELAY
+                RELAY.cleanup()
+                _json_response(self, 200, {"requests": RELAY.pending()})
             elif path == "/api/video":
                 if not self._authorized():
                     return
@@ -105,7 +131,8 @@ def _start_http_server():
                 self.wfile.write(body)
 
         def do_POST(self):
-            if urlparse(self.path).path != "/api/render":
+            path = urlparse(self.path).path
+            if path not in ("/api/render", "/api/narration/result"):
                 body = "not found".encode()
                 self.send_response(404)
                 self.send_header("Content-Length", str(len(body)))
@@ -113,6 +140,21 @@ def _start_http_server():
                 self.wfile.write(body)
                 return
             if not self._authorized():
+                return
+            if path == "/api/narration/result":
+                from bot.native_relay import RELAY
+                q = parse_qs(urlparse(self.path).query)
+                req_id = q.get("req", [""])[0]
+                try:
+                    idx = int(q.get("i", ["-1"])[0])
+                except ValueError:
+                    idx = -1
+                length = int(self.headers.get("Content-Length", "0"))
+                data = self.rfile.read(min(length, 20 * 1024 * 1024))
+                if not data or not RELAY.save_result(req_id, idx, data):
+                    _json_response(self, 404, {"error": "unknown request/line"})
+                    return
+                _json_response(self, 200, {"ok": True})
                 return
             try:
                 length = int(self.headers.get("Content-Length", "0"))
@@ -124,10 +166,13 @@ def _start_http_server():
             if not topic:
                 _json_response(self, 400, {"error": "topic required"})
                 return
-            api_id = BRIDGE.create_job(
-                topic,
-                voice=(payload.get("voice") or None),
-                fmt=(payload.get("format") or None))
+            template = payload.get("template") or payload.get("format") or None
+            if template in ("auto", ""):
+                template = None  # server picks the best-fitting one
+            voice = payload.get("voice") or None
+            if voice in ("default", ""):
+                voice = None
+            api_id = BRIDGE.create_job(topic, voice=voice, fmt=template)
             BRIDGE.submit(api_id)
             _json_response(self, 200, {"id": api_id})
 

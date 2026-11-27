@@ -34,9 +34,9 @@ def pick_format(topic):
             return fmt
     return "storytime"
 
-def build_reel_for_topic(topic, workdir, out_path, preset="ultrafast", crf=26,
-                         max_scenes=5, tts_voice=None, fmt=None):
-    """Returns dict: out, size_mb, title, hashtags, hook, question."""
+def make_script(topic, max_scenes=5):
+    """Deterministic story for a topic (shared by the build and the
+    native-voice relay, which needs the lines before rendering starts)."""
     topic = topic.strip()
     seed = int(hashlib.md5(topic.encode()).hexdigest(), 16) % (10 ** 9)
     script = stories.generate(seed=seed)
@@ -44,6 +44,15 @@ def build_reel_for_topic(topic, workdir, out_path, preset="ultrafast", crf=26,
     script["scenes"][0]["text"] = "\u0641\u064a %s." % topic
     script["title"] = "\u062d\u0643\u0627\u064a\u0629 %s" % topic
     script["scenes"] = script["scenes"][:max_scenes]
+    return script
+
+
+def build_reel_for_topic(topic, workdir, out_path, preset="ultrafast", crf=26,
+                         max_scenes=5, tts_voice=None, fmt=None,
+                         script=None, narration_override=None):
+    """Returns dict: out, size_mb, title, hashtags, hook, question."""
+    topic = topic.strip()
+    script = script or make_script(topic, max_scenes)
     fmt = fmt or pick_format(topic)
     cfg = dict(director.DEFAULT_CONFIG)
     cfg.update(formats.FORMATS[fmt])
@@ -56,6 +65,7 @@ def build_reel_for_topic(topic, workdir, out_path, preset="ultrafast", crf=26,
         # his call (22:47): 480p vertical + everything tuned for speed
         "width": 480, "height": 854,
         "tts_voice": tts_voice,
+        "narration_override": narration_override,
     })
     import sys
     print("JOB: render start for topic=%r" % topic, file=sys.stderr, flush=True)
