@@ -13,11 +13,29 @@ import subprocess
 
 DEFAULT_VOICE = "Algenib"   # the natural Egyptian voice used for the channel
 
-def speak(text, out_path, lang="ar", voice=None, style=None):
+EDGE_DEFAULT = "ar-EG-ShakirNeural"   # his pick (23:19): free Microsoft neural Egyptian male
+EDGE_RATE = "-4%"   # tuned for natural storytelling delivery
+EDGE_PITCH = "+0Hz"
+
+def _edge_speak(text, out_path, voice):
+    """Free neural Arabic voices (edge-tts). Returns the saved mp3 path."""
+    import asyncio
+    from edge_tts import Communicate
+    # the service returns NoAudioReceived on runs of dots; collapse them
+    clean = text.replace("...", ".").replace("..", ".").replace("…", ".")
+    mp3 = out_path if out_path.endswith(".mp3") else out_path + ".mp3"
+    async def _go():
+        await Communicate(clean, voice, rate=EDGE_RATE, pitch=EDGE_PITCH).save(mp3)
+    asyncio.run(_go())
+    if not os.path.exists(mp3) or os.path.getsize(mp3) == 0:
+        raise RuntimeError("edge-tts produced no audio")
+    return mp3
+
+def speak(text, out_path, lang="ar", voice=None, style=None, edge_voice=None):
     """Returns (audio_path, engine_used).
 
-    DEFAULT narration path is Instinct's native `tools speak` with the
-    Algenib voice. gTTS is the offline fallback only (sounds robotic).
+    Order: Instinct `tools speak` (sandbox), edge-tts free neural voices
+    (production on the bot host), gTTS fallback, silence placeholder.
     """
     voice = voice or DEFAULT_VOICE
     tools_cli = _which("tools")
@@ -33,6 +51,11 @@ def speak(text, out_path, lang="ar", voice=None, style=None):
                 return out_path, "tools-speak"
         except Exception:
             pass
+    edge = edge_voice or EDGE_DEFAULT
+    try:
+        return _edge_speak(text, out_path, edge), "edge-tts"
+    except Exception:
+        pass
     try:
         from gtts import gTTS
         mp3 = out_path if out_path.endswith(".mp3") else out_path + ".mp3"

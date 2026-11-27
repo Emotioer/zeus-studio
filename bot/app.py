@@ -3,9 +3,9 @@
 import asyncio
 import os
 
-from . import config, messages
+from . import config, messages, voices
 from .jobs import RenderQueue
-from .render_job import build_reel_for_topic
+from .render_job import build_reel_for_topic, pick_format, TEMPLATE_LABELS
 
 def build_application():
     from telegram import Update
@@ -19,6 +19,17 @@ def build_application():
 
     async def cmd_help(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(messages.HELP)
+
+    async def cmd_voice(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+        chat_id = update.effective_chat.id
+        if ctx.args and ctx.args[0].isdigit():
+            picked = voices.set_voice(chat_id, int(ctx.args[0]))
+            if picked:
+                await update.message.reply_text(messages.VOICE_SET % picked[1])
+            else:
+                await update.message.reply_text(messages.VOICE_BAD)
+            return
+        await update.message.reply_text(voices.menu_text(chat_id))
 
     async def cmd_story(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         topic = " ".join(ctx.args) or "حكاية"
@@ -38,7 +49,9 @@ def build_application():
         if queue.is_busy(chat_id):
             await update.message.reply_text(messages.BUSY)
             return
-        await update.message.reply_text(messages.ACK % topic)
+        fmt = pick_format(topic)
+        await update.message.reply_text(
+            messages.ACK % (topic, TEMPLATE_LABELS.get(fmt, fmt)))
 
         async def job(cid):
             workdir = os.path.join(config.WORK_ROOT, str(cid))
@@ -49,7 +62,8 @@ def build_application():
             try:
                 res = await loop.run_in_executor(
                     None, build_reel_for_topic, topic, workdir, out_path,
-                    config.RENDER_PRESET, config.RENDER_CRF, config.MAX_SCENES)
+                    config.RENDER_PRESET, config.RENDER_CRF, config.MAX_SCENES,
+                    voices.current(cid), fmt)
             except Exception:
                 await ctx.bot.send_message(cid, messages.FAIL)
                 return
@@ -67,6 +81,7 @@ def build_application():
     app.add_handler(CommandHandler("start", cmd_start))
     app.add_handler(CommandHandler("help", cmd_help))
     app.add_handler(CommandHandler("story", cmd_story))
+    app.add_handler(CommandHandler("voice", cmd_voice))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_topic))
     async def _post_init(_app):
         queue.start()

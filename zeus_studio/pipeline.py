@@ -45,7 +45,8 @@ def _narrate(scenes, cfg, workdir):
     paths, durs = [], []
     for i, s in enumerate(scenes):
         p = os.path.join(workdir, "vo_%02d.wav" % i)
-        got, engine = tts.speak(s["text"], p, lang="ar")
+        got, engine = tts.speak(s["text"], p, lang="ar",
+                                edge_voice=cfg.get("tts_voice"))
         if cfg.get("voicefx"):
             from . import voicefx
             fx = os.path.join(workdir, "vo_fx_%02d.wav" % i)

@@ -6,8 +6,36 @@ import os
 
 from zeus_studio import director, formats, metadata, pipeline, stories
 
+TEMPLATE_LABELS = {
+    "storytime": "حكاية", "horror-karaoke": "رعب", "motivation": "تحفيز",
+    "news-break": "أخبار", "quick-fact": "معلومة سريعة", "gaming-hype": "جيمينج",
+    "doc-cinematic": "وثائقي", "podcast-clip": "بودكاست",
+    "vaporwave-edit": "فيبورويف", "hormozi-ar": "بيزنس",
+}
+
+_TEMPLATE_RULES = [
+    (("رعب", "مسكون", "جن", "مقبرة", "مقابر", "ghost", "haunted"), "horror-karaoke"),
+    (("تحفيز", "نجاح", "طموح", "motivat",), "motivation"),
+    (("خبر", "أخبار", "عاجل", "news"), "news-break"),
+    (("معلومة", "حقيقة", "هل تعلم", "fact"), "quick-fact"),
+    (("جيم", "لعبة", "قيمنق", "gaming"), "gaming-hype"),
+    (("وثائقي", "تاريخ", "حضارة", "document"), "doc-cinematic"),
+    (("بودكاست", "مقابلة", "podcast"), "podcast-clip"),
+    (("فيبورويف", "aesthetic", "vaporwave"), "vaporwave-edit"),
+    (("بيزنس", "فلوس", "ماركتنج", "business"), "hormozi-ar"),
+]
+
+def pick_format(topic):
+    """The bot picks the best-fitting template from the topic (his ask 23:15).
+    Falls back to storytime, the horror-story look the channel shipped with."""
+    low = topic.lower()
+    for keys, fmt in _TEMPLATE_RULES:
+        if any(k in low or k in topic for k in keys):
+            return fmt
+    return "storytime"
+
 def build_reel_for_topic(topic, workdir, out_path, preset="ultrafast", crf=26,
-                         max_scenes=5):
+                         max_scenes=5, tts_voice=None, fmt=None):
     """Returns dict: out, size_mb, title, hashtags, hook, question."""
     topic = topic.strip()
     seed = int(hashlib.md5(topic.encode()).hexdigest(), 16) % (10 ** 9)
@@ -16,8 +44,9 @@ def build_reel_for_topic(topic, workdir, out_path, preset="ultrafast", crf=26,
     script["scenes"][0]["text"] = "\u0641\u064a %s." % topic
     script["title"] = "\u062d\u0643\u0627\u064a\u0629 %s" % topic
     script["scenes"] = script["scenes"][:max_scenes]
+    fmt = fmt or pick_format(topic)
     cfg = dict(director.DEFAULT_CONFIG)
-    cfg.update(formats.FORMATS["storytime"])
+    cfg.update(formats.FORMATS[fmt])
     cfg.update({
         "fps": 24, "crf": crf, "preset": preset, "video_bitrate": None,
         "audio_bitrate": "96k", "target_size_mb": 16, "max_mb": 15.5,
@@ -26,6 +55,7 @@ def build_reel_for_topic(topic, workdir, out_path, preset="ultrafast", crf=26,
         "transition": "cut", "per_scene_render": True,
         # his call (22:47): 480p vertical + everything tuned for speed
         "width": 480, "height": 854,
+        "tts_voice": tts_voice,
     })
     import sys
     print("JOB: render start for topic=%r" % topic, file=sys.stderr, flush=True)
@@ -34,7 +64,8 @@ def build_reel_for_topic(topic, workdir, out_path, preset="ultrafast", crf=26,
     meta = metadata.generate(
         " ".join(s["text"] for s in script["scenes"]),
         hook=script.get("hook"), question=script.get("question"))
-    return {"out": res["out"], "size_mb": res["size_mb"],
+    return {"out": res["out"], "size_mb": res["size_mb"], "template": TEMPLATE_LABELS.get(fmt, fmt),
+            "voice_engine": res.get("voice_engine"),
             "duration": res["duration"], "title": meta["title"],
             "hashtags": meta["hashtags"], "hook": script.get("hook"),
             "question": script.get("question")}

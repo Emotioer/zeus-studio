@@ -8,3 +8,4 @@ gTTS>=2.5
 click<8.2
 deep-translator>=1.11
 python-telegram-bot>=22
+edge-tts>=7.0
