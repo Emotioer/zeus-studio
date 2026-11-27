@@ -104,15 +104,15 @@ def _build_overlays(scenes, starts, durs, cfg, workdir):
 def _video_pass(clips, overlays, cfg, workdir, total_dur, tail=None):
     """Render the full visual track to a temp mp4 (no audio)."""
     cmd = ["ffmpeg", "-y"]
-    for img, d in clips:
-        cmd += ["-loop", "1", "-framerate", str(cfg["fps"]), "-t", "%.3f" % d, "-i", img]
+    for clip in clips:
+        cmd += ["-loop", "1", "-framerate", str(cfg["fps"]), "-t", "%.3f" % clip[1], "-i", clip[0]]
     n_scenes = len(clips)
     for (p, _t0, _t1) in overlays:
         cmd += ["-i", p]
     fc, labels = [], []
     kb_default = cfg.get("kenburns", "in")
-    for i, (img, d) in enumerate(clips):
-        direction = kb_default if i % 2 == 0 else ("out" if kb_default == "in" else "in")
+    for i, clip in enumerate(clips):
+        direction = clip[2] if len(clip) > 2 else (kb_default if i % 2 == 0 else ("out" if kb_default == "in" else "in"))
         fc.append("[%d:v]%s,setsar=1[v%d]" % (i, visuals.kenburns_filter(direction, fps=cfg["fps"]), i))
         labels.append("[v%d]" % i)
     td = cfg.get("transition_dur", 0.4) if cfg.get("transition", "fade") != "cut" else 0
@@ -211,7 +211,7 @@ def build_from_script(script, cfg, workdir, out_path):
 
     total = sum(durs) - td * (len(durs) - 1)
     if end:
-        clips = clips + [end]
+        clips = clips + [(end[0], end[1], "static")]  # baked text: no Ken Burns crop
         total += end[1] - td
     overlays_end = len(overlays)
 

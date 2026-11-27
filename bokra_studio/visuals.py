@@ -119,6 +119,8 @@ def _draw_motif(d, motif, W, H, rnd):
 
 def kenburns_filter(direction="in", zoom_max=1.28, fps=30):
     """zoompan expression pair for a still image input (source >= 1.5x output)."""
+    if direction == "static":
+        return "zoompan=z='1.0':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=%d" % fps
     if direction == "in":
         z = "min(1.0001+0.0012*on,%.3f)" % zoom_max
     elif direction == "out":

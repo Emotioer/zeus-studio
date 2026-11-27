@@ -128,75 +128,113 @@ def _hex(c):
     return tuple(int(c[i:i+2], 16) for i in (0, 2, 4))
 
 def draw_caption(base, text, style, highlight_idx=None):
-    """Draw one caption onto an RGBA image (1080x1920). Returns the image.
+    """Draw one caption onto an RGBA image. Returns the image.
+
+    Rendering uses PIL's libraqm backend (direction=rtl/ltr) which does
+    Arabic shaping + bidi reordering natively - no manual reshaping.
     highlight_idx: index of the 'current' word for karaoke/pop styles.
-    Auto-fits the font so the line never leaves the safe area."""
+    The final layer is bbox-checked against the safe area and rescaled
+    down if anything (stroke, glow, rotation) pushed it wider.
+    """
     W, H = base.size
     text = sanitize(text)
-    layer = Image.new("RGBA", base.size, (0, 0, 0, 0))
-    d = ImageDraw.Draw(layer)
     words = text.split()
-    shaped_words = shape_words(text)
     rtl = has_arabic(text)
-    max_w = W * 0.92
+    direction = "rtl" if rtl else "ltr"
+    karaoke = style["anim"] in ("karaoke", "pop") and highlight_idx is not None
+    max_w = W * 0.90
+    probe = ImageDraw.Draw(Image.new("RGB", (8, 8)))
+
+    # fit pass (fast, raqm measurement)
     size = style["size"]
-    while True:
+    for _ in range(40):
         font = _font_for(style, text, size)
-        space_w = d.textlength(" ", font=font)
-        widths = [d.textlength(w, font=font) for w in shaped_words]
-        total_w = sum(widths) + space_w * (len(words) - 1)
-        if total_w <= max_w or size <= 26:
+        if karaoke:
+            space_w = probe.textlength(" ", font=font, direction=direction)
+            widths = [probe.textlength(w, font=font, direction=direction) for w in words]
+            total_w = sum(widths) + space_w * (len(words) - 1)
+        else:
+            widths = None
+            space_w = probe.textlength(" ", font=font, direction=direction)
+            total_w = probe.textlength(text, font=font, direction=direction)
+        if total_w <= max_w or size <= 24:
             break
-        size = int(size * max_w / total_w * 0.97)
-    style = dict(style, size=size)
-    y = int(style["y"] * H)
+        size = max(24, int(size * max_w / total_w * 0.96))
 
-    def draw_word(x, word, fill, fnt=font):
-        sw = style.get("stroke", 0)
-        if style.get("chroma"):
-            off = style["chroma"]
-            d.text((x - off, y), word, font=fnt, fill=(255, 0, 60, 200), stroke_width=0)
-            d.text((x + off, y), word, font=fnt, fill=(0, 255, 235, 200), stroke_width=0)
-        d.text((x, y), word, font=fnt, fill=fill,
-               stroke_width=sw, stroke_fill=style.get("stroke_color", "#000"))
-
-    # optional backing box
-    bbox_h = style["size"] * 1.5
-    if style.get("box"):
-        b = style["box"]
-        x0 = (W - total_w) / 2 - b["pad"]
-        x1 = (W + total_w) / 2 + b["pad"]
-        d.rounded_rectangle([x0, y - b["pad"] * 0.6, x1, y + bbox_h],
-                            radius=b["radius"], fill=b["fill"])
-
-    if style.get("glow"):  # blood glow behind (ghost style)
-        glow = Image.new("RGBA", base.size, (0, 0, 0, 0))
-        gd = ImageDraw.Draw(glow)
-        full = " ".join(shaped_words)
-        gd.text(((W - total_w) / 2, y), full, font=font, fill=style["glow"])
-        glow = glow.filter(ImageFilter.GaussianBlur(18))
-        layer = Image.alpha_composite(layer, glow)
+    def render(sz):
+        font = _font_for(style, text, sz)
+        layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(layer)
+        y = int(style["y"] * H)
+        sw = int(style.get("stroke", 0) * sz / style["size"])
+        scol = style.get("stroke_color", "#000")
+        base_col = _hex(style["color"]) if isinstance(style["color"], str) else style["color"]
+        acc_col = _hex(style["accent"]) if isinstance(style["accent"], str) else style["accent"]
 
-    x = (W - total_w) / 2
-    for i, w in enumerate(shaped_words):
-        fill = style["color"]
-        if style["anim"] in ("karaoke", "pop") and highlight_idx is not None:
-            fill = style["accent"] if i == highlight_idx else style["color"]
-            if style["anim"] == "karaoke" and i > (highlight_idx or 0):
-                fill = style["color"]
-        draw_word(x, w, _hex(fill) if isinstance(fill, str) else fill)
-        x += widths[i] + space_w
+        if karaoke:
+            spw = d.textlength(" ", font=font, direction=direction)
+            ws = [d.textlength(w, font=font, direction=direction) for w in words]
+            tot = sum(ws) + spw * (len(words) - 1)
+            x_left = (W - tot) / 2
+            # RTL: first logical word sits at the RIGHT edge of the line
+            positions = []
+            cursor = x_left + tot if rtl else x_left
+            for i, w in enumerate(words):
+                if rtl:
+                    cursor -= ws[i]
+                    positions.append(cursor)
+                    cursor -= spw
+                else:
+                    positions.append(cursor)
+                    cursor += ws[i] + spw
+            if style.get("box"):
+                b = style["box"]
+                d.rounded_rectangle([x_left - b["pad"], y - b["pad"] * 0.6,
+                                     x_left + tot + b["pad"], y + sz * 1.5],
+                                    radius=b["radius"], fill=b["fill"])
+            for i, w in enumerate(words):
+                fill = acc_col if i == highlight_idx else base_col
+                if style.get("chroma"):
+                    off = style["chroma"]
+                    d.text((positions[i] - off, y), w, font=font, fill=(255, 0, 60, 200), direction=direction)
+                    d.text((positions[i] + off, y), w, font=font, fill=(0, 255, 235, 200), direction=direction)
+                d.text((positions[i], y), w, font=font, fill=fill,
+                       stroke_width=sw, stroke_fill=scol, direction=direction)
+        else:
+            tw = d.textlength(text, font=font, direction=direction)
+            x = (W - tw) / 2
+            if style.get("box"):
+                b = style["box"]
+                d.rounded_rectangle([x - b["pad"], y - b["pad"] * 0.6,
+                                     x + tw + b["pad"], y + sz * 1.5],
+                                    radius=b["radius"], fill=b["fill"])
+            if style.get("glow"):
+                glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+                ImageDraw.Draw(glow).text((x, y), text, font=font, fill=style["glow"], direction=direction)
+                layer = Image.alpha_composite(layer, glow.filter(ImageFilter.GaussianBlur(18)))
+                d = ImageDraw.Draw(layer)
+            if style.get("chroma"):
+                off = style["chroma"]
+                d.text((x - off, y), text, font=font, fill=(255, 0, 60, 200), direction=direction)
+                d.text((x + off, y), text, font=font, fill=(0, 255, 235, 200), direction=direction)
+            d.text((x, y), text, font=font, fill=base_col,
+                   stroke_width=sw, stroke_fill=scol, direction=direction)
+        if style.get("blur"):
+            soft = layer.filter(ImageFilter.GaussianBlur(style["blur"]))
+            layer = Image.alpha_composite(soft, layer)
+        if style.get("rotate"):
+            layer = layer.rotate(style["rotate"], resample=Image.BICUBIC,
+                                 center=(W / 2, y + sz * 0.75))
+        return layer
 
-    if style.get("blur"):
-        soft = layer.filter(ImageFilter.GaussianBlur(style["blur"]))
-        layer = Image.alpha_composite(soft, layer)
-
-    if style.get("rotate"):
-        # rotate around caption center
-        cx, cy = W / 2, y + bbox_h / 2
-        layer = layer.rotate(style["rotate"], resample=Image.BICUBIC, center=(cx, cy))
-
+    layer = render(size)
+    # enforce the safe area on actual rendered pixels (stroke/glow can widen it)
+    for _ in range(4):
+        bbox = layer.getchannel("A").getbbox()
+        if not bbox or (bbox[2] - bbox[0]) <= W * 0.94:
+            break
+        size = max(20, int(size * 0.92))
+        layer = render(size)
     return Image.alpha_composite(base, layer)
 
 def make_overlay(text, style_name, size=(1080, 1920), highlight_idx=None):
