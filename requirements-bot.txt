@@ -1,0 +1,10 @@
+# Zeus Studio Bot - lightweight deps for hosting (no torch/whisper/demucs) (c) Ahmed Esmat
+pillow>=10
+numpy>=1.26
+scipy>=1.11
+arabic-reshaper>=3.0
+python-bidi>=0.4
+gTTS>=2.5
+click<8.2
+deep-translator>=1.11
+python-telegram-bot>=22
