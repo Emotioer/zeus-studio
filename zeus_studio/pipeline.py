@@ -88,9 +88,16 @@ def _scene_starts(durs, td):
 
 def _render_scenes(scenes, durs, cfg, workdir):
     clips = []
+    # stills only need the zoompan prescale size (~1.35x output): the old
+    # hardcoded 1620x2880 made 7x the pixels, and the per-pixel python loop +
+    # full-res blurs pegged the 0.15-CPU free instance until Render restarted
+    # it for failed health checks. (c) Ahmed Esmat
+    sw = int(cfg.get("width", 1080) * 1.35) & ~1
+    sh = int(cfg.get("height", 1920) * 1.35) & ~1
     for i, (s, d) in enumerate(zip(scenes, durs)):
         img = os.path.join(workdir, "scene_%02d.jpg" % i)
-        visuals.make_scene_image(img, mood=s.get("mood") or cfg.get("mood") or "horror",
+        visuals.make_scene_image(img, W=sw, H=sh,
+                                 mood=s.get("mood") or cfg.get("mood") or "horror",
                                  motif=s["motif"], seed=i * 7 + 1)
         clips.append((img, d))
     return clips
@@ -350,7 +357,8 @@ def build_from_script(script, cfg, workdir, out_path):
         q = script.get("question") or cliffhangers.pick(cfg.get("mood", "horror"))
         signature.make_end_card(card, q,
                                 channel=cfg.get("channel_name", ""),
-                                watermark=cfg.get("watermark") or "")
+                                watermark=cfg.get("watermark") or "",
+                                size=(cfg.get("width", 1080), cfg.get("height", 1920)))
         end = (card, 3.2)
 
     clips = _render_scenes(scenes, durs, cfg, workdir)

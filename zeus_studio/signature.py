@@ -90,22 +90,23 @@ def make_end_card(path, question, channel=None,
                              glow_color=(120, 20, 20, 50))
     from . import brand as _brand
     watermark = watermark or _brand.WATERMARK
+    k = size[0] / 1080.0  # font sizes below were tuned for 1080-wide cards
     img = Image.open(path + ".bg.png").convert("RGBA")
     img = captions.draw_caption(img, question,
-                                dict(captions.CAPTION_STYLES["ghost"], y=0.52, size=78))
+                                dict(captions.CAPTION_STYLES["ghost"], y=0.52, size=round(78 * k)))
     if channel:
         img = captions.draw_caption(img, channel, {
-            **captions.CAPTION_STYLES["hormozi"], "size": 74, "y": 0.20,
+            **captions.CAPTION_STYLES["hormozi"], "size": round(74 * k), "y": 0.20,
             "color": "#FFE600", "accent": "#FFE600"})
     else:
         img = captions.draw_caption(img, _brand.STUDIO_NAME_AR, {
-            **captions.CAPTION_STYLES["hormozi"], "size": 64, "y": 0.20,
+            **captions.CAPTION_STYLES["hormozi"], "size": round(64 * k), "y": 0.20,
             "color": "#FFE600", "accent": "#FFE600"})
     follow = dict(captions.CAPTION_STYLES["minimal"])
-    follow["y"] = 0.70; follow["size"] = 46
+    follow["y"] = 0.70; follow["size"] = round(46 * k)
     img = captions.draw_caption(img, "تابعنا… الحلقة الجاية أصعب", follow)
     img = captions.draw_caption(img, watermark, {
-        **captions.CAPTION_STYLES["minimal"], "size": 34, "y": 0.94})
+        **captions.CAPTION_STYLES["minimal"], "size": round(34 * k), "y": 0.94})
     img.convert("RGB").save(path, quality=92)
     os.remove(path + ".bg.png")
     return path
