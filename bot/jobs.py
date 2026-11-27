@@ -5,12 +5,13 @@ import asyncio
 
 class RenderQueue:
     def __init__(self):
-        self.queue = asyncio.Queue()
+        self.queue = None  # created in start(), inside the running loop (py3.11+ binds eagerly)
         self.busy_chats = set()
         self._worker = None
 
     def start(self):
         if self._worker is None:
+            self.queue = asyncio.Queue()
             self._worker = asyncio.create_task(self._run())
 
     async def submit(self, chat_id, job):
