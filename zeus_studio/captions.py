@@ -310,3 +310,14 @@ def make_overlay(text, style_name, size=(1080, 1920), highlight_idx=None):
 
 def style_names():
     return list(CAPTION_STYLES.keys())
+
+
+def make_overlay_bilingual(ar_text, en_text, style_name, size=(1080, 1920), highlight_idx=None):
+    """Arabic caption in the chosen style + smaller English line under it."""
+    img = Image.new("RGBA", size, (0, 0, 0, 0))
+    style = dict(CAPTION_STYLES[style_name])
+    img = draw_caption(img, ar_text, style, highlight_idx=highlight_idx)
+    en_style = dict(CAPTION_STYLES["minimal"])
+    en_style.update(y=min(0.9, style["y"] + 0.085), size=max(30, style["size"] - 20))
+    img = draw_caption(img, en_text, en_style)
+    return img

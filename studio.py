@@ -18,7 +18,8 @@ from zeus_studio import contact_sheet, director, pipeline
 def main():
     ap = argparse.ArgumentParser(prog="zeus-studio")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("styles", "demo", "make", "edit", "auto", "stt", "translate", "stems", "card"):
+    for name in ("styles", "demo", "make", "edit", "auto", "stt", "translate", "stems", "card",
+                 "hook", "cliff", "meta", "story", "series", "voicefx", "thumbnail"):
         p = sub.add_parser(name)
         p.add_argument("--describe", default="")
         p.add_argument("--config", default=None, help="JSON file overriding the director")
@@ -33,6 +34,13 @@ def main():
         p.add_argument("--text2", default=None)
         p.add_argument("--multi", action="store_true", help="auto: output multiple reels")
         p.add_argument("--reel-len", type=float, default=40.0)
+        p.add_argument("--hook", action="store_true", help="auto-generate a hook opening")
+        p.add_argument("--bilingual", action="store_true", help="AR + EN captions together")
+        p.add_argument("--voicefx", default=None, help="narration fx: deep/whisper/demon")
+        p.add_argument("--seed", type=int, default=None)
+        p.add_argument("--episode", default=None)
+        p.add_argument("--per-part", type=int, default=4)
+        p.add_argument("--preset", default="deep")
     args = ap.parse_args()
 
     root = os.path.dirname(os.path.abspath(__file__))
@@ -42,6 +50,12 @@ def main():
     cfg, notes = director.parse_request(args.describe)
     if args.config:
         cfg.update(json.load(open(args.config)))
+    if args.hook:
+        cfg["hook_auto"] = True
+    if args.bilingual:
+        cfg["bilingual"] = True
+    if args.voicefx:
+        cfg["voicefx"] = args.voicefx
     print("الخطة:", json.dumps(notes, ensure_ascii=False))
 
     if args.cmd == "styles":
@@ -118,6 +132,58 @@ def main():
         from zeus_studio import stems
         res = stems.separate(args.input, args.workdir or os.path.join(out_dir, "work_stems"))
         print(json.dumps(res, ensure_ascii=False, indent=2))
+        return
+
+    if args.cmd == "hook":
+        from zeus_studio import hooks
+        print(hooks.generate_hook(args.text or "", seed=args.seed))
+        return
+
+    if args.cmd == "cliff":
+        from zeus_studio import cliffhangers
+        print(cliffhangers.pick(args.kind if args.kind in cliffhangers.CLIFFHANGERS else "horror",
+                                seed=args.seed))
+        return
+
+    if args.cmd == "meta":
+        from zeus_studio import metadata
+        print(json.dumps(metadata.generate(args.text or "", part=args.episode and int(args.episode)),
+                         ensure_ascii=False, indent=2))
+        return
+
+    if args.cmd == "story":
+        from zeus_studio import stories
+        sc = stories.generate(seed=args.seed)
+        out = args.out or os.path.join(out_dir, "story.json")
+        sc.pop("_keywords", None)
+        json.dump(sc, open(out, "w"), ensure_ascii=False, indent=2)
+        print("قصة جاهزة:", out, "| هوك:", sc.get("hook"))
+        return
+
+    if args.cmd == "series":
+        from zeus_studio import series
+        text = args.text or (open(args.script).read() if args.script else "")
+        parts = series.build_parts(text, per_part=args.per_part)
+        base = args.out or os.path.join(out_dir, "series_part_%d.json")
+        for sc in parts:
+            path = base % sc["episode"] if "%" in base else base
+            json.dump(sc, open(path, "w"), ensure_ascii=False, indent=2)
+            print("حلقة", sc["episode"], "->", path, "| cliffhanger:", sc["question"])
+        return
+
+    if args.cmd == "voicefx":
+        from zeus_studio import voicefx
+        out = args.out or os.path.join(out_dir, "voice_%s.wav" % args.preset)
+        voicefx.apply_fx(args.input, out, args.preset)
+        print("صوت جاهز:", out)
+        return
+
+    if args.cmd == "thumbnail":
+        from zeus_studio import thumbnail
+        out = args.out or os.path.join(out_dir, "thumbnail.jpg")
+        thumbnail.make_thumbnail(out, args.text or "العنوان", src_video=args.input,
+                                 episode=args.episode)
+        print("غلاف جاهز:", out)
         return
 
     if args.cmd == "edit":

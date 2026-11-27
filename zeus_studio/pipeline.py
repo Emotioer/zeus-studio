@@ -11,7 +11,7 @@ import math
 import os
 import subprocess
 
-from . import audio, captions, director, signature, tts, visuals
+from . import audio, captions, cliffhangers, director, hooks, signature, tts, visuals
 
 W, H = 1080, 1920
 
@@ -44,6 +44,10 @@ def _narrate(scenes, cfg, workdir):
     for i, s in enumerate(scenes):
         p = os.path.join(workdir, "vo_%02d.wav" % i)
         got, engine = tts.speak(s["text"], p, lang="ar")
+        if cfg.get("voicefx"):
+            from . import voicefx
+            fx = os.path.join(workdir, "vo_fx_%02d.wav" % i)
+            got = voicefx.apply_fx(got, fx, cfg["voicefx"])
         d = max(1.4, audio.duration(got) + 0.35)
         paths.append(got); durs.append(round(d, 3))
     return paths, durs, engine
@@ -83,12 +87,20 @@ def _word_windows(scene, start, dur, cfg):
 
 def _build_overlays(scenes, starts, durs, cfg, workdir):
     overlays = []
+    ens = [None] * len(scenes)
+    if cfg.get("captions_on", True) and cfg.get("bilingual"):
+        from . import translate as _tr
+        ens = [_tr.translate_text(s["caption"], target="en")["text"] for s in scenes]
     if cfg.get("captions_on", True):
         n = 0
-        for s, st, d in zip(scenes, starts, durs):
+        for si, (s, st, d) in enumerate(zip(scenes, starts, durs)):
             for (text, style, hi, t0, t1) in _word_windows(s, st, d, cfg):
                 p = os.path.join(workdir, "ov_%03d.png" % n)
-                captions.make_overlay(text, style, highlight_idx=hi).save(p)
+                if ens[si]:
+                    captions.make_overlay_bilingual(text, ens[si], style,
+                                                    highlight_idx=hi).save(p)
+                else:
+                    captions.make_overlay(text, style, highlight_idx=hi).save(p)
                 overlays.append((p, t0, t1)); n += 1
     from . import brand as _brand
     wm = cfg.get("watermark") if cfg.get("watermark") is not None else _brand.WATERMARK
@@ -194,6 +206,11 @@ def _size_guard(out_path, cfg, workdir):
 # ------------------------------------------------------------------ public API
 def build_from_script(script, cfg, workdir, out_path):
     os.makedirs(workdir, exist_ok=True)
+    if cfg.get("hook_auto"):
+        full = " ".join(s["text"] for s in script["scenes"])
+        hk = script.get("hook") or hooks.generate_hook(full)
+        script = {**script, "scenes": [{"text": hk, "caption": hk,
+                                        "motif": "signal"}] + script["scenes"]}
     scenes = plan_scenes(script)
     td = cfg.get("transition_dur", 0.4) if cfg.get("transition", "fade") != "cut" else 0.0
 
@@ -204,7 +221,8 @@ def build_from_script(script, cfg, workdir, out_path):
     end = None
     if cfg.get("cliffhanger"):
         card = os.path.join(workdir, "endcard.jpg")
-        signature.make_end_card(card, script.get("question", "لو اللي طلع… مش هو؟"),
+        q = script.get("question") or cliffhangers.pick(cfg.get("mood", "horror"))
+        signature.make_end_card(card, q,
                                 channel=cfg.get("channel_name", ""),
                                 watermark=cfg.get("watermark") or "")
         end = (card, 3.2)

@@ -63,3 +63,15 @@ python3 studio.py auto --input long.mp4 --multi --reel-len 40
 ```
 الاستوديو بيسمع الفيديو، بيختار أقوى اللحظات (صوت + حركة)، وبيقسمها ريلات من غير ما لحظة تتكرر في ريلين.
 كتابة الكلام (STT) شغالة بموديل whisper small افتراضيًا - أحسن للعربي.
+
+## الإضافات الجديدة (v0.3)
+```
+python3 studio.py hook --text "نص القصة"        # هوك أول ٣ ثواني
+python3 studio.py cliff                          # نهاية مشوّقة من المكتبة
+python3 studio.py meta --text "نص القصة"         # عنوان + هاشتاجات + وصف جاهز
+python3 studio.py story --seed 42                # قصة رعب قصيرة مولّدة
+python3 studio.py series --script story.txt      # تقسيم لحلقات مرقمة
+python3 studio.py voicefx --input vo.wav --preset deep    # صوت رعب: deep/whisper/demon
+python3 studio.py thumbnail --input reel.mp4 --text "العنوان" --episode 1
+```
+وفي make: `--hook` يضيف هوك أوتوماتيك، `--bilingual` كابشن عربي + إنجليزي، `--voicefx deep` مؤثر على التعليق.
