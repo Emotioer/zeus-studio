@@ -19,9 +19,13 @@ def build_reel_for_topic(topic, workdir, out_path, preset="ultrafast", crf=26,
     cfg = dict(director.DEFAULT_CONFIG)
     cfg.update(formats.FORMATS["storytime"])
     cfg.update({
-        "fps": 30, "crf": crf, "preset": preset, "video_bitrate": None,
+        "fps": 24, "crf": crf, "preset": preset, "video_bitrate": None,
         "audio_bitrate": "96k", "target_size_mb": 16, "max_mb": 15.5,
         "max_duration_s": 59, "hook_auto": True,
+        # low-memory path for small instances: one encode per scene, hard cuts
+        "transition": "cut", "per_scene_render": True,
+        # his call (22:47): 480p vertical + everything tuned for speed
+        "width": 480, "height": 854,
     })
     import sys
     print("JOB: render start for topic=%r" % topic, file=sys.stderr, flush=True)

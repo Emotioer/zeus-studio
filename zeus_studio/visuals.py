@@ -117,10 +117,10 @@ def _draw_motif(d, motif, W, H, rnd):
         d.ellipse([int(W * 0.68), int(H * 0.12), int(W * 0.82), int(H * 0.12) + int(W * 0.14)],
                   fill=(235, 225, 200, 200))  # moon over the pyramids
 
-def kenburns_filter(direction="in", zoom_max=1.28, fps=30):
+def kenburns_filter(direction="in", zoom_max=1.28, fps=30, w=1080, h=1920):
     """zoompan expression pair for a still image input (source >= 1.5x output)."""
     if direction == "static":
-        return "zoompan=z='1.0':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=%d" % fps
+        return "zoompan=z='1.0':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=%dx%d:fps=%d" % (w, h, fps)
     if direction == "in":
         z = "min(1.0001+0.0012*on,%.3f)" % zoom_max
     elif direction == "out":
@@ -133,7 +133,7 @@ def kenburns_filter(direction="in", zoom_max=1.28, fps=30):
     else:
         x = "iw/2-(iw/zoom/2)"
         y = "ih/2-(ih/zoom/2)"
-    return ("zoompan=z='%s':x='%s':y='%s':d=1:s=1080x1920:fps=%d" % (z, x, y, fps))
+    return ("zoompan=z='%s':x='%s':y='%s':d=1:s=%dx%d:fps=%d" % (z, x, y, w, h, fps))
 
 GRADE_FILTERS = {
     "horror":    "eq=contrast=1.15:brightness=-0.03:saturation=0.8,colorbalance=bs=0.12:gm=-0.05",

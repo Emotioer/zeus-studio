@@ -165,6 +165,63 @@ def _video_pass(clips, overlays, cfg, workdir, total_dur, tail=None):
     _run(cmd, "video pass")
     return tmp
 
+
+def _video_pass_per_scene(clips, overlays, cfg, workdir, total_dur):
+    """Low-memory visual track: one small ffmpeg process per scene (Ken Burns +
+    that scene's overlays + grade), then concat demuxer with stream copy.
+    Hard cuts between scenes (xfade needs the single-process graph that OOMs
+    on small instances). (c) Ahmed Esmat"""
+    kb_default = cfg.get("kenburns", "in")
+    grade = visuals.GRADE_FILTERS.get(cfg.get("grade", "none"), "null")
+    mfx = visuals.motion_fx_filters(cfg.get("shake"), cfg.get("grain", 0), cfg.get("flicker"))
+    tail_filters = [f for f in (grade, mfx, "format=yuv420p") if f]
+    ow, oh = cfg.get("width", 1080), cfg.get("height", 1920)
+    # pre-scale source stills to ~1.35x output height: enough headroom for the
+    # 1.28x zoom, a fraction of the zoompan buffer of a full-res still
+    prescale_h = int(oh * 1.35) & ~1
+    starts, acc = [], 0.0
+    for clip in clips:
+        starts.append(acc)
+        acc += clip[1]
+    parts = []
+    for i, clip in enumerate(clips):
+        s0, dur = starts[i], clip[1]
+        direction = clip[2] if len(clip) > 2 else (kb_default if i % 2 == 0 else ("out" if kb_default == "in" else "in"))
+        fc = ["[0:v]scale=-2:%d,%s,setsar=1[v0]" % (prescale_h, visuals.kenburns_filter(direction, fps=cfg["fps"], w=ow, h=oh))]
+        last = "[v0]"
+        k = 0
+        cmd = ["ffmpeg", "-y", "-loop", "1", "-framerate", str(cfg["fps"]),
+               "-t", "%.3f" % dur, "-i", clip[0]]
+        for (op, t0, t1) in overlays:
+            # include overlays whose absolute window intersects this scene
+            if t0 >= s0 + dur or (t1 is not None and t1 <= s0):
+                continue
+            rel0 = max(0.0, t0 - s0)
+            rel1 = dur if t1 is None else min(dur, t1 - s0)
+            cmd += ["-i", op]
+            out = "[o%d]" % k
+            fc.append("[%d:v]scale=%d:%d[ov%d]" % (k + 1, ow, oh, k))
+            fc.append("%s[ov%d]overlay=0:0:enable='between(t,%.3f,%.3f)'%s"
+                      % (last, k, rel0, rel1, out))
+            last = out
+            k += 1
+        fc.append("%s%s[vout]" % (last, ",".join(tail_filters)))
+        part = os.path.join(workdir, "scene_%02d.mp4" % i)
+        cmd += ["-filter_complex", ";".join(fc), "-map", "[vout]",
+                "-t", "%.3f" % dur,
+                "-c:v", "libx264", "-preset", cfg.get("preset", "veryfast"),
+                "-crf", str(cfg.get("crf", 22)), "-r", str(cfg["fps"]), part]
+        _run(cmd, "scene %d/%d" % (i + 1, len(clips)))
+        parts.append(part)
+    lst = os.path.join(workdir, "concat.txt")
+    with open(lst, "w") as f:
+        for part in parts:
+            f.write("file '%s'\n" % part)
+    tmp = os.path.join(workdir, "video_pass.mp4")
+    _run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", lst,
+          "-c", "copy", tmp], "concat scenes")
+    return tmp
+
 def _audio_pass(video_tmp, narration, starts, sfx_events, cfg, workdir, total_dur, out_path):
     cmd = ["ffmpeg", "-y", "-i", video_tmp]
     inputs, mix = [], []
@@ -250,7 +307,10 @@ def build_from_script(script, cfg, workdir, out_path):
     if end:
         sfx_events.append(("heartbeat", total - end[1]))
 
-    vtmp = _video_pass(clips, overlays, cfg, workdir, total)
+    if cfg.get("per_scene_render"):
+        vtmp = _video_pass_per_scene(clips, overlays, cfg, workdir, total)
+    else:
+        vtmp = _video_pass(clips, overlays, cfg, workdir, total)
     _audio_pass(vtmp, narration, starts, sfx_events, cfg, workdir, total, out_path)
     out_path, mb = _size_guard(out_path, cfg, workdir)
 
