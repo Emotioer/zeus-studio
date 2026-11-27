@@ -1,4 +1,3 @@
-out/
-assets/sfx/
 __pycache__/
 *.pyc
+out/work_*/
