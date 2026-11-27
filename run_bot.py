@@ -94,6 +94,34 @@ def _start_http_server():
                           "label": "فارا 🎙 (صوت طبيعي، بيتسجّل خصيصًا)"}]
                 items += [{"id": v, "label": l} for v, l in voices.MENU]
                 _json_response(self, 200, {"voices": items})
+            elif path == "/api/videos/list":
+                if not self._authorized():
+                    return
+                items = []
+                for h in BRIDGE.videos():
+                    items.append({
+                        "id": h["id"], "topic": h["topic"],
+                        "template": h["template"],
+                        "template_label": h["template_label"],
+                        "voice": h["voice"], "voice_label": h["voice_label"],
+                        "ts": h["ts"], "has_thumb": bool(h.get("thumb")),
+                    })
+                _json_response(self, 200, {"videos": items})
+            elif path == "/api/thumb":
+                if not self._authorized():
+                    return
+                api_id = parse_qs(urlparse(self.path).query).get("id", [""])[0]
+                h = BRIDGE.history_entry(api_id)
+                if h is None or not h.get("thumb") or not os.path.exists(h["thumb"]):
+                    _json_response(self, 404, {"error": "no thumb"})
+                    return
+                size = os.path.getsize(h["thumb"])
+                self.send_response(200)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Content-Length", str(size))
+                self.end_headers()
+                with open(h["thumb"], "rb") as f:
+                    self.wfile.write(f.read())
             elif path == "/api/narration/pending":
                 if not self._authorized():
                     return

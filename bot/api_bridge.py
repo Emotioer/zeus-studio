@@ -5,12 +5,15 @@
 Threading: the API server runs in daemon threads; everything that touches
 asyncio goes through loop.call_soon_threadsafe."""
 import asyncio
+import json
 import os
 import threading
 import time
 import uuid
 
-JOB_TTL_SECONDS = 2 * 60 * 60  # results stay downloadable for 2h
+JOB_TTL_SECONDS = 2 * 60 * 60       # status polling window for one render
+HISTORY_TTL_SECONDS = 7 * 24 * 3600  # videos stay browsable for a week
+HISTORY_MAX = 50                     # ~2.4MB each, ~120MB worst case
 
 
 class ApiBridge:
@@ -26,6 +29,42 @@ class ApiBridge:
     def attach(self, loop, queue):
         self.loop = loop
         self.queue = queue
+        from . import config
+        os.makedirs(config.OUT_ROOT, exist_ok=True)
+        self.registry_path = os.path.join(config.OUT_ROOT, "api_registry.json")
+        try:
+            with open(self.registry_path) as f:
+                self.history = [h for h in json.load(f)
+                                if h.get("out") and os.path.exists(h["out"])]
+        except (OSError, ValueError):
+            self.history = []
+
+    def _save_history(self):
+        if not self.registry_path:
+            return
+        try:
+            with open(self.registry_path, "w") as f:
+                json.dump(self.history, f, ensure_ascii=False)
+        except OSError:
+            pass
+
+    def add_history(self, entry):
+        with self.lock:
+            self.history.insert(0, entry)
+        self._save_history()
+
+    def videos(self):
+        """Browsable completed renders (newest first)."""
+        self.cleanup()
+        with self.lock:
+            return [dict(h) for h in self.history]
+
+    def history_entry(self, api_id):
+        with self.lock:
+            for h in self.history:
+                if h["id"] == api_id:
+                    return dict(h)
+        return None
 
     # -- called from HTTP threads -------------------------------------------
     def create_job(self, topic, voice=None, fmt=None):
@@ -63,16 +102,33 @@ class ApiBridge:
 
     def cleanup(self):
         cutoff = time.time() - JOB_TTL_SECONDS
+        hist_cutoff = time.time() - HISTORY_TTL_SECONDS
         with self.lock:
+            owned = {h["out"] for h in self.history}
             stale = [k for k, v in self.jobs.items() if v["ts"] < cutoff]
             for k in stale:
                 out = self.jobs[k].get("out")
-                if out and os.path.exists(out):
+                if out and out not in owned and os.path.exists(out):
                     try:
                         os.remove(out)
                     except OSError:
                         pass
                 del self.jobs[k]
+            keep, drop = [], []
+            for h in self.history:
+                (keep if h["ts"] >= hist_cutoff else drop).append(h)
+            keep, extra = keep[:HISTORY_MAX], keep[HISTORY_MAX:]
+            drop += extra
+            self.history = keep
+            for h in drop:
+                for p in (h.get("out"), h.get("thumb")):
+                    if p and os.path.exists(p):
+                        try:
+                            os.remove(p)
+                        except OSError:
+                            pass
+            if drop:
+                self._save_history()
 
     # -- inside the bot loop -------------------------------------------------
     def _submit_in_loop(self, api_id):
@@ -123,9 +179,39 @@ class ApiBridge:
                 self.set_status(api_id, "failed", error=str(exc)[:300])
                 return
             self.set_status(api_id, "done", out=res["out"], note=note)
+            try:
+                thumb = await loop.run_in_executor(None, _make_thumb,
+                                                   res["out"], api_id)
+            except Exception:
+                thumb = None
+            from .voices import MENU as _MENU
+            from .voices import DEFAULT_VOICE as _DV
+            from .render_job import TEMPLATE_LABELS as _TL
+            _labels = dict(_MENU)
+            _vid = voice or _DV
+            self.add_history({
+                "id": api_id, "topic": topic,
+                "template": fmt, "template_label": _TL.get(fmt, fmt),
+                "voice": _vid,
+                "voice_label": "فارا 🎙" if want_native
+                               else _labels.get(_vid, _vid),
+                "ts": time.time(), "out": res["out"], "thumb": thumb,
+            })
 
         # one render at a time globally, same as the Telegram path
         asyncio.ensure_future(self.queue.submit("api_%s" % api_id, render_task))
+
+
+def _make_thumb(video_path, api_id):
+    """Small JPEG of the first half-second; the app shows it in the list."""
+    import subprocess
+    thumb = os.path.join(os.path.dirname(video_path),
+                         "thumb_%s.jpg" % api_id)
+    subprocess.run(
+        ["ffmpeg", "-y", "-ss", "0.5", "-i", video_path,
+         "-frames:v", "1", "-vf", "scale=240:428", thumb],
+        capture_output=True, timeout=60)
+    return thumb if os.path.exists(thumb) and os.path.getsize(thumb) else None
 
 
 BRIDGE = ApiBridge()
