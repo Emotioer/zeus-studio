@@ -68,7 +68,9 @@ def build_application():
     app.add_handler(CommandHandler("help", cmd_help))
     app.add_handler(CommandHandler("story", cmd_story))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_topic))
-    app.post_init = lambda _: queue.start()
+    async def _post_init(_app):
+        queue.start()
+    app.post_init = _post_init
     return app
 
 def main():
