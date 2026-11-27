@@ -5,6 +5,7 @@ import os
 
 from . import config, messages, voices
 from .jobs import RenderQueue
+from .api_bridge import BRIDGE
 from .render_job import build_reel_for_topic, pick_format, TEMPLATE_LABELS
 
 def build_application():
@@ -84,7 +85,9 @@ def build_application():
     app.add_handler(CommandHandler("voice", cmd_voice))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_topic))
     async def _post_init(_app):
+        import asyncio as _aio
         queue.start()
+        BRIDGE.attach(_aio.get_running_loop(), queue)
     app.post_init = _post_init
     return app
 
