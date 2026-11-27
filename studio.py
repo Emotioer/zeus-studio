@@ -18,7 +18,7 @@ from zeus_studio import contact_sheet, director, pipeline
 def main():
     ap = argparse.ArgumentParser(prog="zeus-studio")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("styles", "demo", "make", "edit"):
+    for name in ("styles", "demo", "make", "edit", "auto", "stt", "translate", "stems"):
         p = sub.add_parser(name)
         p.add_argument("--describe", default="")
         p.add_argument("--config", default=None, help="JSON file overriding the director")
@@ -26,6 +26,9 @@ def main():
         p.add_argument("--input", default=None)
         p.add_argument("--out", default=None)
         p.add_argument("--workdir", default=None)
+        p.add_argument("--to", default=None, help="translation target, e.g. en")
+        p.add_argument("--text", default=None)
+        p.add_argument("--model", default="tiny", help="whisper model size")
     args = ap.parse_args()
 
     root = os.path.dirname(os.path.abspath(__file__))
@@ -61,6 +64,34 @@ def main():
                                          args.out or os.path.join(out_dir, "reel.mp4"))
         print(json.dumps({k: v for k, v in res.items() if k != "config"},
                          ensure_ascii=False, indent=2))
+        return
+
+    if args.cmd == "auto":
+        from zeus_studio import automontage
+        res = automontage.auto_reel(args.input, cfg,
+                                    args.workdir or os.path.join(out_dir, "work_auto"),
+                                    args.out or os.path.join(out_dir, "auto_reel.mp4"),
+                                    translate_to=args.to)
+        print(json.dumps(res, ensure_ascii=False, indent=2, default=str))
+        return
+
+    if args.cmd == "stt":
+        from zeus_studio import stt
+        res = stt.transcribe(args.input, args.workdir or os.path.join(out_dir, "work_stt"),
+                             model_size=args.model)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return
+
+    if args.cmd == "translate":
+        from zeus_studio import translate
+        print(json.dumps(translate.translate_text(args.text or "", target=args.to or "en"),
+                         ensure_ascii=False))
+        return
+
+    if args.cmd == "stems":
+        from zeus_studio import stems
+        res = stems.separate(args.input, args.workdir or os.path.join(out_dir, "work_stems"))
+        print(json.dumps(res, ensure_ascii=False, indent=2))
         return
 
     if args.cmd == "edit":
