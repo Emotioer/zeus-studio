@@ -23,6 +23,21 @@ def _run(cmd, label):
         raise RuntimeError("%s failed:\n%s" % (label, r.stderr[-2500:]))
     return r
 
+
+def _mem(label):
+    """Log python VmRSS at a pipeline stage (free-tier OOM forensics)."""
+    import sys
+    try:
+        with open("/proc/self/status") as f:
+            for line in f:
+                if line.startswith("VmRSS"):
+                    print("STAGE: %s (python rss %s)" % (label, line.split()[1] + " kB"),
+                          file=sys.stderr, flush=True)
+                    return
+    except Exception:
+        pass
+    print("STAGE: %s" % label, file=sys.stderr, flush=True)
+
 # --------------------------------------------------------------------------- scenes
 def plan_scenes(script):
     """script: dict {scenes:[{text, motif?, caption?, caption_en?, kenburns?}],
@@ -176,11 +191,44 @@ def _video_pass(clips, overlays, cfg, workdir, total_dur, tail=None):
     return tmp
 
 
+def _bake_watermark(img_path, wm_path, out_path):
+    """Composite the always-on watermark onto a scene still once (PIL), so the
+    per-scene ffmpeg graph does not carry a permanent extra input."""
+    from PIL import Image
+    base = Image.open(img_path).convert("RGBA")
+    wm = Image.open(wm_path).convert("RGBA").resize(base.size, Image.LANCZOS)
+    Image.alpha_composite(base, wm).convert("RGB").save(out_path, quality=90)
+
+
+def _overlay_track(entries, dur, workdir, idx):
+    """Pack one scene's timed overlays (karaoke words) into a single concat
+    demuxer file: transparent filler in the gaps, each PNG held for its window.
+    One ffmpeg input instead of one per word. (c) Ahmed Esmat"""
+    transp = os.path.join(workdir, "transparent.png")
+    if not os.path.exists(transp):
+        from PIL import Image
+        Image.new("RGBA", (W, H), (0, 0, 0, 0)).save(transp)
+    lst = os.path.join(workdir, "ovtrack_%02d.txt" % idx)
+    with open(lst, "w") as f:
+        f.write("ffconcat version 1.0\n")
+        cur = 0.0
+        for (p, rel0, rel1) in sorted(entries, key=lambda e: e[1]):
+            if rel0 > cur + 0.001:
+                f.write("file '%s'\nduration %.3f\n" % (transp, rel0 - cur))
+            f.write("file '%s'\nduration %.3f\n" % (p, max(0.04, rel1 - rel0)))
+            cur = rel1
+        # trailing filler so the concat demuxer honors the last real duration
+        f.write("file '%s'\n" % transp)
+    return lst
+
+
 def _video_pass_per_scene(clips, overlays, cfg, workdir, total_dur):
     """Low-memory visual track: one small ffmpeg process per scene (Ken Burns +
-    that scene's overlays + grade), then concat demuxer with stream copy.
+    that scene's overlay track + grade), then concat demuxer with stream copy.
     Hard cuts between scenes (xfade needs the single-process graph that OOMs
-    on small instances). (c) Ahmed Esmat"""
+    on small instances). Timed overlays ship as ONE concat-demuxer input per
+    scene and the watermark is baked into the stills: every extra -i costs a
+    demuxer + decoder thread (~10-12 MB each on the free tier). (c) Ahmed Esmat"""
     kb_default = cfg.get("kenburns", "in")
     grade = visuals.GRADE_FILTERS.get(cfg.get("grade", "none"), "null")
     mfx = visuals.motion_fx_filters(cfg.get("shake"), cfg.get("grain", 0), cfg.get("flicker"))
@@ -189,6 +237,8 @@ def _video_pass_per_scene(clips, overlays, cfg, workdir, total_dur):
     # pre-scale source stills to ~1.35x output height: enough headroom for the
     # 1.28x zoom, a fraction of the zoompan buffer of a full-res still
     prescale_h = int(oh * 1.35) & ~1
+    wm_paths = [p for (p, t0, t1) in overlays if t0 <= 0.0 and t1 is None]
+    timed = [(p, t0, t1) for (p, t0, t1) in overlays if not (t0 <= 0.0 and t1 is None)]
     starts, acc = [], 0.0
     for clip in clips:
         starts.append(acc)
@@ -197,24 +247,28 @@ def _video_pass_per_scene(clips, overlays, cfg, workdir, total_dur):
     for i, clip in enumerate(clips):
         s0, dur = starts[i], clip[1]
         direction = clip[2] if len(clip) > 2 else (kb_default if i % 2 == 0 else ("out" if kb_default == "in" else "in"))
-        fc = ["[0:v]scale=-2:%d,%s,setsar=1[v0]" % (prescale_h, visuals.kenburns_filter(direction, fps=cfg["fps"], w=ow, h=oh))]
-        last = "[v0]"
-        k = 0
-        cmd = ["ffmpeg", "-y", "-loop", "1", "-framerate", str(cfg["fps"]),
-               "-t", "%.3f" % dur, "-i", clip[0]]
-        for (op, t0, t1) in overlays:
+        src_img = clip[0]
+        if wm_paths:
+            src_img = os.path.join(workdir, "scene_wm_%02d.jpg" % i)
+            _bake_watermark(clip[0], wm_paths[0], src_img)
+        entries = []
+        for (op, t0, t1) in timed:
             # include overlays whose absolute window intersects this scene
             if t0 >= s0 + dur or (t1 is not None and t1 <= s0):
                 continue
             rel0 = max(0.0, t0 - s0)
             rel1 = dur if t1 is None else min(dur, t1 - s0)
-            cmd += ["-i", op]
-            out = "[o%d]" % k
-            fc.append("[%d:v]scale=%d:%d[ov%d]" % (k + 1, ow, oh, k))
-            fc.append("%s[ov%d]overlay=0:0:enable='between(t,%.3f,%.3f)'%s"
-                      % (last, k, rel0, rel1, out))
-            last = out
-            k += 1
+            entries.append((op, rel0, rel1))
+        fc = ["[0:v]scale=-2:%d,%s,setsar=1[v0]" % (prescale_h, visuals.kenburns_filter(direction, fps=cfg["fps"], w=ow, h=oh))]
+        cmd = ["ffmpeg", "-y", "-loop", "1", "-framerate", str(cfg["fps"]),
+               "-t", "%.3f" % dur, "-i", src_img]
+        last = "[v0]"
+        if entries:
+            track = _overlay_track(entries, dur, workdir, i)
+            cmd += ["-f", "concat", "-safe", "0", "-i", track]
+            fc.append("[1:v]scale=%d:%d[ov]" % (ow, oh))
+            fc.append("%s[ov]overlay=0:0:eof_action=pass[o0]" % last)
+            last = "[o0]"
         fc.append("%s%s[vout]" % (last, ",".join(tail_filters)))
         part = os.path.join(workdir, "scene_%02d.mp4" % i)
         cmd += ["-filter_complex", ";".join(fc), "-map", "[vout]",
@@ -231,6 +285,7 @@ def _video_pass_per_scene(clips, overlays, cfg, workdir, total_dur):
     _run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", lst,
           "-c", "copy", tmp], "concat scenes")
     return tmp
+
 
 def _audio_pass(video_tmp, narration, starts, sfx_events, cfg, workdir, total_dur, out_path):
     cmd = ["ffmpeg", "-y", "-i", video_tmp]
@@ -283,7 +338,9 @@ def build_from_script(script, cfg, workdir, out_path):
     scenes = plan_scenes(script)
     td = cfg.get("transition_dur", 0.4) if cfg.get("transition", "fade") != "cut" else 0.0
 
+    _mem("narrate start")
     narration, durs, engine = _narrate(scenes, cfg, workdir)
+    _mem("narrate done")
     starts, _ = _scene_starts(durs, td)
 
     # cliffhanger end card
@@ -297,7 +354,9 @@ def build_from_script(script, cfg, workdir, out_path):
         end = (card, 3.2)
 
     clips = _render_scenes(scenes, durs, cfg, workdir)
+    _mem("scene stills done")
     overlays = _build_overlays(scenes, starts, durs, cfg, workdir)
+    _mem("overlays built")
 
     total = sum(durs) - td * (len(durs) - 1)
     if end:
@@ -321,6 +380,7 @@ def build_from_script(script, cfg, workdir, out_path):
         vtmp = _video_pass_per_scene(clips, overlays, cfg, workdir, total)
     else:
         vtmp = _video_pass(clips, overlays, cfg, workdir, total)
+    _mem("video pass done")
     _audio_pass(vtmp, narration, starts, sfx_events, cfg, workdir, total, out_path)
     out_path, mb = _size_guard(out_path, cfg, workdir)
 
