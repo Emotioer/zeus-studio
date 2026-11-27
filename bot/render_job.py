@@ -23,7 +23,10 @@ def build_reel_for_topic(topic, workdir, out_path, preset="ultrafast", crf=26,
         "audio_bitrate": "96k", "target_size_mb": 16, "max_mb": 15.5,
         "max_duration_s": 59, "hook_auto": True,
     })
+    import sys
+    print("JOB: render start for topic=%r" % topic, file=sys.stderr, flush=True)
     res = pipeline.build_from_script(script, cfg, workdir, out_path)
+    print("JOB: render done -> %s" % res["out"], file=sys.stderr, flush=True)
     meta = metadata.generate(
         " ".join(s["text"] for s in script["scenes"]),
         hook=script.get("hook"), question=script.get("question"))

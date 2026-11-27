@@ -16,6 +16,8 @@ from . import audio, captions, cliffhangers, director, hooks, signature, tts, vi
 W, H = 1080, 1920
 
 def _run(cmd, label):
+    import sys
+    print("STAGE: %s" % label, file=sys.stderr, flush=True)
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError("%s failed:\n%s" % (label, r.stderr[-2500:]))
