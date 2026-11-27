@@ -14,5 +14,5 @@ COPY zeus_studio/ zeus_studio/
 COPY bot/ bot/
 COPY run_bot.py .
 
-ENV ZEUS_WORK=/tmp/zeus_work ZEUS_OUT=/tmp/zeus_out
+ENV ZEUS_WORK=/tmp/zeus_work ZEUS_OUT=/tmp/zeus_out PYTHONUNBUFFERED=1
 CMD ["python", "run_bot.py"]
