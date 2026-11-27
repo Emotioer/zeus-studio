@@ -1,0 +1,11 @@
+{
+  "title": "أصوات من بكرة - تريلر القناة",
+  "question": "لو سمعت صوتك بيكلمك من بكرة… هترد؟",
+  "scenes": [
+    {"text": "في كل حتة في مصر… في حكاية.", "caption_en": "In every corner of Egypt… a story.", "motif": "pyramids"},
+    {"text": "حكايات بتتقال همس… بعد نص الليل.", "caption_en": "Stories whispered… after midnight.", "motif": "moon"},
+    {"text": "أصوات من بكرة.", "caption_en": "Voices from Tomorrow.", "motif": "signal"},
+    {"text": "رعب قصصي… بصوت مصري… على موبايلك.", "caption_en": "Egyptian horror stories… on your phone.", "motif": "door"},
+    {"text": "اسمع… لو تقدر.", "caption_en": "Listen… if you dare.", "motif": "eyes"}
+  ]
+}
