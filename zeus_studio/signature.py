@@ -1,5 +1,5 @@
-# Bokra Studio - (c) Ahmed Esmat. Automated vertical reel studio.
-"""Signature features - invented for Bokra Studio.
+# Zeus Studio - (c) Ahmed Esmat. Automated vertical reel studio.
+"""Signature features - invented for Zeus Studio.
 
 1. HookMeter (مقياس الخطّاف): scores the first 3 seconds of a reel 0-100 and
    tells you, in plain Arabic, why a viewer would stay or swipe away.
@@ -82,18 +82,25 @@ def apply_mood(config, mood_word):
     return config, None
 
 # ---------------------------------------------------------- 3. Cliffhanger Engine
-def make_end_card(path, question, channel="أصوات من بكرة",
-                  watermark="© Ahmed Esmat", size=(1080, 1920)):
+def make_end_card(path, question, channel=None,
+                  watermark=None, size=(1080, 1920)):
     """Dark end card: hook question big, channel name, follow line, © line."""
     visuals.make_scene_image(path + ".bg.png", W=size[0], H=size[1],
                              mood="horror", motif="signal", seed=99,
                              glow_color=(120, 20, 20, 50))
+    from . import brand as _brand
+    watermark = watermark or _brand.WATERMARK
     img = Image.open(path + ".bg.png").convert("RGBA")
     img = captions.draw_caption(img, question,
                                 dict(captions.CAPTION_STYLES["ghost"], y=0.52, size=78))
-    img = captions.draw_caption(img, channel, {
-        **captions.CAPTION_STYLES["hormozi"], "size": 74, "y": 0.20,
-        "color": "#FFE600", "accent": "#FFE600"})
+    if channel:
+        img = captions.draw_caption(img, channel, {
+            **captions.CAPTION_STYLES["hormozi"], "size": 74, "y": 0.20,
+            "color": "#FFE600", "accent": "#FFE600"})
+    else:
+        img = captions.draw_caption(img, _brand.STUDIO_NAME_AR, {
+            **captions.CAPTION_STYLES["hormozi"], "size": 64, "y": 0.20,
+            "color": "#FFE600", "accent": "#FFE600"})
     follow = dict(captions.CAPTION_STYLES["minimal"])
     follow["y"] = 0.70; follow["size"] = 46
     img = captions.draw_caption(img, "تابعنا… الحلقة الجاية أصعب", follow)

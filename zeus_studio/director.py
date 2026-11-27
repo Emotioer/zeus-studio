@@ -1,4 +1,4 @@
-# Bokra Studio - (c) Ahmed Esmat. Automated vertical reel studio.
+# Zeus Studio - (c) Ahmed Esmat. Automated vertical reel studio.
 """The Director: describe the reel in words (Arabic or English), get a config.
 
 Example:
@@ -25,8 +25,8 @@ DEFAULT_CONFIG = dict(
     sfx=["boom", "riser"],
     keyword_sfx=True,
     kenburns="in",
-    watermark="© Ahmed Esmat",
-    channel_name="أصوات من بكرة",
+    watermark=None,            # defaults to brand.WATERMARK when None
+    channel_name=None,         # no channel branding unless the user names one
     cliffhanger=True,
     fps=30,
     crf=22,

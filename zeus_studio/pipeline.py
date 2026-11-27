@@ -1,4 +1,4 @@
-# Bokra Studio - (c) Ahmed Esmat. Automated vertical reel studio.
+# Zeus Studio - (c) Ahmed Esmat. Automated vertical reel studio.
 """The pipeline: script -> reel, or raw video -> edited reel.
 
 Two passes: (1) visual chain (scenes, Ken Burns, transitions, caption overlays,
@@ -90,13 +90,16 @@ def _build_overlays(scenes, starts, durs, cfg, workdir):
                 p = os.path.join(workdir, "ov_%03d.png" % n)
                 captions.make_overlay(text, style, highlight_idx=hi).save(p)
                 overlays.append((p, t0, t1)); n += 1
-    if cfg.get("watermark"):
+    from . import brand as _brand
+    wm = cfg.get("watermark") if cfg.get("watermark") is not None else _brand.WATERMARK
+    if wm:
         p = os.path.join(workdir, "watermark.png")
         img = captions.Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        top = dict(captions.CAPTION_STYLES["minimal"]); top.update(y=0.045, size=40)
-        img = captions.draw_caption(img, cfg.get("channel_name", ""), top)
+        if cfg.get("channel_name"):
+            top = dict(captions.CAPTION_STYLES["minimal"]); top.update(y=0.045, size=40)
+            img = captions.draw_caption(img, cfg["channel_name"], top)
         bot = dict(captions.CAPTION_STYLES["minimal"]); bot.update(y=0.945, size=34)
-        img = captions.draw_caption(img, cfg["watermark"], bot)
+        img = captions.draw_caption(img, wm, bot)
         img.save(p)
         overlays.append((p, 0.0, None))
     return overlays

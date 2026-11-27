@@ -1,4 +1,4 @@
-# Bokra Studio - (c) Ahmed Esmat. Automated vertical reel studio.
+# Zeus Studio - (c) Ahmed Esmat. Automated vertical reel studio.
 """Audio engine: synthesized SFX library, music beds, beat/pause analysis.
 
 All SFX are synthesized locally with numpy - no downloads, no licensing issues.
@@ -103,7 +103,7 @@ KEYWORD_SFX = {
     "باب": "whoosh", "door": "whoosh",
     "قلب": "heartbeat", "heart": "heartbeat",
     "نص الليل": "heartbeat", "midnight": "heartbeat",
-    "أصوات من بكرة": "boom", "bokra": "boom",
+    "zeus": "boom",
     "اسمع": "riser", "listen": "riser",
     "موت": "stab", "death": "stab", "بيموت": "stab",
     "بووم": "boom", "boom": "boom",

@@ -1,4 +1,4 @@
-# Bokra Studio - (c) Ahmed Esmat. Automated vertical reel studio.
+# Zeus Studio - (c) Ahmed Esmat. Automated vertical reel studio.
 """Visuals: procedural cinematic backgrounds, Ken Burns motion, grade presets.
 
 Scenes are generated at 1.5x output resolution so zoompan motion stays smooth.
@@ -99,7 +99,7 @@ def _draw_motif(d, motif, W, H, rnd):
             for r in range(120, 0, -10):
                 d.ellipse([cx - r, cy - r // 2, cx + r, cy + r // 2],
                           fill=(255, 45, 45, int(200 * (1 - r / 120))))
-    elif motif == "signal":  # broadcast waves - the AswatMenBokra motif
+    elif motif == "signal":  # broadcast waves motif
         cx, cy = W // 2, int(H * 0.34)
         for i, r in enumerate(range(60, W // 2, 90)):
             d.arc([cx - r, cy - r, cx + r, cy + r], -60, 60,

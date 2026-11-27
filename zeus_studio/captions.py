@@ -1,4 +1,4 @@
-# Bokra Studio - (c) Ahmed Esmat. Automated vertical reel studio.
+# Zeus Studio - (c) Ahmed Esmat. Automated vertical reel studio.
 """Caption style gallery + renderer.
 
 Every style is a reusable preset (dict). Rendering is done with PIL onto

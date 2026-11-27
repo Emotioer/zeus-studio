@@ -1,5 +1,5 @@
-# Bokra Studio - (c) Ahmed Esmat. Automated vertical reel studio.
-"""bokra_studio - automated vertical reel/short-video studio.
+# Zeus Studio - (c) Ahmed Esmat. Automated vertical reel studio.
+"""zeus_studio - automated vertical reel/short-video studio.
 
 Pipeline: script or raw video -> scenes -> motion -> narration -> captions -> sfx -> reel.
 Config-driven: every feature can be requested by describing it in words (see director.py).

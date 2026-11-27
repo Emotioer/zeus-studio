@@ -1,4 +1,4 @@
-# Bokra Studio - (c) Ahmed Esmat. Automated vertical reel studio.
+# Zeus Studio - (c) Ahmed Esmat. Automated vertical reel studio.
 """Voiceover adapters. Egyptian Arabic first.
 
 Adapter order:
@@ -11,8 +11,15 @@ Adapter order:
 import os
 import subprocess
 
+DEFAULT_VOICE = "Algenib"   # the natural Egyptian voice used for the channel
+
 def speak(text, out_path, lang="ar", voice=None, style=None):
-    """Returns (audio_path, engine_used)."""
+    """Returns (audio_path, engine_used).
+
+    DEFAULT narration path is Instinct's native `tools speak` with the
+    Algenib voice. gTTS is the offline fallback only (sounds robotic).
+    """
+    voice = voice or DEFAULT_VOICE
     tools_cli = _which("tools")
     if tools_cli:
         try:

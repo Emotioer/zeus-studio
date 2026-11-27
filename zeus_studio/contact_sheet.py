@@ -1,11 +1,14 @@
-# Bokra Studio - (c) Ahmed Esmat. Automated vertical reel studio.
+# Zeus Studio - (c) Ahmed Esmat. Automated vertical reel studio.
 """Style-gallery contact sheet: one preview frame per caption style."""
 import math
 from PIL import Image, ImageDraw, ImageFont
 from . import captions, visuals
 
-def build_contact_sheet(out_path, sample_ar="أصوات من بكرة", sample_en="Voices from Tomorrow",
+def build_contact_sheet(out_path, sample_ar=None, sample_en=None,
                         tile=(540, 960), cols=4):
+    from . import brand
+    sample_ar = sample_ar or brand.STUDIO_NAME_AR
+    sample_en = sample_en or brand.STUDIO_NAME
     names = captions.style_names()
     rows = math.ceil(len(names) / cols)
     tw, th = tile

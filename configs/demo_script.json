@@ -1,11 +1,11 @@
 {
-  "title": "أصوات من بكرة - تريلر القناة",
-  "question": "لو سمعت صوتك بيكلمك من بكرة… هترد؟",
+  "title": "Zeus Studio - horror demo",
+  "question": "لو سمعت صوتك بيكلمك من أوضة قفلانة… هترد؟",
   "scenes": [
-    {"text": "في كل حتة في مصر… في حكاية.", "caption_en": "In every corner of Egypt… a story.", "motif": "pyramids"},
-    {"text": "حكايات بتتقال همس… بعد نص الليل.", "caption_en": "Stories whispered… after midnight.", "motif": "moon"},
-    {"text": "أصوات من بكرة.", "caption_en": "Voices from Tomorrow.", "motif": "signal"},
-    {"text": "رعب قصصي… بصوت مصري… على موبايلك.", "caption_en": "Egyptian horror stories… on your phone.", "motif": "door"},
-    {"text": "اسمع… لو تقدر.", "caption_en": "Listen… if you dare.", "motif": "eyes"}
+    {"text": "الساعة تلاتة الفجر… وكل موبايلات المدينة رنّت في نفس اللحظة.", "caption_en": "3 AM… and every phone in the city rang at once.", "motif": "moon"},
+    {"text": "رسالة واحدة… من رقمك انت: متفتحش الباب.", "caption_en": "One message… from your own number: don't open the door.", "motif": "signal"},
+    {"text": "بس الباب… كان لسه بيتقفل من جوا.", "caption_en": "But the door… was just locked from the inside.", "motif": "door"},
+    {"text": "وفي المراية… حد بيبص لك ومش بيرمش.", "caption_en": "And in the mirror… someone is watching you, unblinking.", "motif": "eyes"},
+    {"text": "اسمع الحكاية كاملة… لو تقدر.", "caption_en": "Hear the full story… if you dare.", "motif": "pyramids"}
   ]
 }

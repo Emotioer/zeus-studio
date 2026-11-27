@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-# Bokra Studio - (c) Ahmed Esmat. Automated vertical reel studio.
-"""Bokra Studio CLI - describe the reel you want, in words.
+# Zeus Studio - (c) Ahmed Esmat. Automated vertical reel studio.
+"""Zeus Studio CLI - describe the reel you want, in words.
 
   python3 studio.py styles                      # contact sheet of all caption styles
-  python3 studio.py demo                        # build the AswatMenBokra hype demo
+  python3 studio.py demo                        # build the horror demo reel
   python3 studio.py make --script s.json --describe "رعب، كاريوكي، شاكة" --out reel.mp4
   python3 studio.py edit --input raw.mp4 --describe "hype english captions" --out reel.mp4
 """
@@ -13,10 +13,10 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bokra_studio import contact_sheet, director, pipeline
+from zeus_studio import contact_sheet, director, pipeline
 
 def main():
-    ap = argparse.ArgumentParser(prog="bokra-studio")
+    ap = argparse.ArgumentParser(prog="zeus-studio")
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("styles", "demo", "make", "edit"):
         p = sub.add_parser(name)
