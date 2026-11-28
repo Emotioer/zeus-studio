@@ -330,6 +330,14 @@ def _start_http_server():
             template = payload.get("template") or payload.get("format") or None
             if template in ("auto", ""):
                 template = None  # server picks the best-fitting one
+            if isinstance(script, dict):
+                # a full script carries its own look; never feed a story
+                # template id into the format table
+                from zeus_studio import formats as _fmts, scripting as _scr
+                if template and template not in _fmts.FORMATS:
+                    tpl = _scr.get(template)
+                    template = (tpl or {}).get("format") or script.get("format")
+                template = template or script.get("format")
             voice = payload.get("voice") or None
             if voice in ("default", ""):
                 voice = None
