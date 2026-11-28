@@ -213,7 +213,8 @@ def _start_http_server():
             path = urlparse(self.path).path
             if path not in ("/api/render", "/api/narration/result",
                             "/api/studio/validate", "/api/studio/script",
-                            "/api/studio/world", "/api/studio/sound"):
+                            "/api/studio/world", "/api/studio/sound",
+                            "/api/studio/series/plan", "/api/studio/series/commit"):
                 body = "not found".encode()
                 self.send_response(404)
                 self.send_header("Content-Length", str(len(body)))
@@ -267,6 +268,34 @@ def _start_http_server():
                     store[series_id] = cur
                 _w.save_store(store_path, store)
                 _json_response(self, 200, {"world": store[series_id]})
+                return
+            if path in ("/api/studio/series/plan", "/api/studio/series/commit"):
+                from bot import config
+                from zeus_studio import series_manager as _sm, world as _w
+                store_path = os.path.join(config.OUT_ROOT, "studio_worlds.json")
+                store = _w.load_store(store_path)
+                sid = (payload.get("series_id") or "").strip()
+                w = store.get(sid)
+                if not w:
+                    _json_response(self, 404, {"error": "unknown series"})
+                    return
+                if path.endswith("plan"):
+                    plan = _sm.plan_next(w, payload.get("template") or "series-part",
+                                         seed=payload.get("seed"))
+                    if plan is None:
+                        _json_response(self, 400, {"error": "could not build a part"})
+                        return
+                    _json_response(self, 200, plan)
+                    return
+                script = payload.get("script")
+                if not isinstance(script, dict):
+                    _json_response(self, 400, {"error": "script required"})
+                    return
+                store[sid] = _sm.commit_part(w, script, payload.get("part"))
+                _w.save_store(store_path, store)
+                _json_response(self, 200, {"world": store[sid],
+                                           "playlist": _sm.playlist(store[sid]),
+                                           "summary_ar": _sm.series_summary_ar(store[sid])})
                 return
             if path == "/api/studio/sound":
                 from zeus_studio import soundkit
