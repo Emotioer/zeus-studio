@@ -194,6 +194,31 @@ def _hex(c):
     c = c.lstrip("#")
     return tuple(int(c[i:i+2], 16) for i in (0, 2, 4))
 
+def _wrap_lines(text, font, max_w, draw, direction, max_lines=3):
+    """Split text into at most max_lines lines that each fit max_w.
+
+    Long Arabic lines used to shrink to 24px and run edge to edge; wrapping
+    keeps the type readable on a phone. Returns None when it cannot fit.
+    """
+    words = text.split()
+    if not words:
+        return [""]
+    lines, cur = [], words[0]
+    for w in words[1:]:
+        trial = cur + " " + w
+        if draw.textlength(trial, font=font, direction=direction) <= max_w:
+            cur = trial
+        else:
+            lines.append(cur)
+            cur = w
+            if len(lines) >= max_lines:
+                return None
+    lines.append(cur)
+    if len(lines) > max_lines:
+        return None
+    return lines
+
+
 def draw_caption(base, text, style, highlight_idx=None):
     """Draw one caption onto an RGBA image. Returns the image.
 
@@ -223,10 +248,19 @@ def draw_caption(base, text, style, highlight_idx=None):
         else:
             widths = None
             space_w = probe.textlength(" ", font=font, direction=direction)
-            total_w = probe.textlength(text, font=font, direction=direction)
-        if total_w <= max_w or size <= 24:
+            lines_fit = _wrap_lines(text, font, max_w, probe, direction, 3)
+            if lines_fit is not None:
+                total_w = max(probe.textlength(l, font=font, direction=direction)
+                              for l in lines_fit)
+            else:
+                total_w = probe.textlength(text, font=font, direction=direction) * 1.4
+        if (karaoke and total_w <= max_w) or (not karaoke and lines_fit is not None) \
+                or size <= 26:
             break
-        size = max(24, int(size * max_w / total_w * 0.96))
+        if karaoke:
+            size = max(26, int(size * max_w / total_w * 0.96))
+        else:
+            size = max(26, int(size * 0.92))
 
     def render(sz):
         font = _font_for(style, text, sz)
@@ -268,24 +302,33 @@ def draw_caption(base, text, style, highlight_idx=None):
                 d.text((positions[i], y), w, font=font, fill=fill,
                        stroke_width=sw, stroke_fill=scol, direction=direction)
         else:
-            tw = d.textlength(text, font=font, direction=direction)
-            x = (W - tw) / 2
+            lns = _wrap_lines(text, font, max_w, d, direction, 3) or [text]
+            n = len(lns)
+            lh = int(sz * 1.18)
+            y0 = y - (n - 1) * lh // 2
             if style.get("box"):
                 b = style["box"]
-                d.rounded_rectangle([x - b["pad"], y - b["pad"] * 0.6,
-                                     x + tw + b["pad"], y + sz * 1.5],
+                widest = max(d.textlength(l, font=font, direction=direction) for l in lns)
+                d.rounded_rectangle([(W - widest) / 2 - b["pad"], y0 - b["pad"] * 0.6,
+                                     (W + widest) / 2 + b["pad"],
+                                     y0 + (n - 1) * lh + sz * 1.5],
                                     radius=b["radius"], fill=b["fill"])
-            if style.get("glow"):
-                glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-                ImageDraw.Draw(glow).text((x, y), text, font=font, fill=style["glow"], direction=direction)
-                layer = Image.alpha_composite(layer, glow.filter(ImageFilter.GaussianBlur(18)))
-                d = ImageDraw.Draw(layer)
-            if style.get("chroma"):
-                off = style["chroma"]
-                d.text((x - off, y), text, font=font, fill=(255, 0, 60, 200), direction=direction)
-                d.text((x + off, y), text, font=font, fill=(0, 255, 235, 200), direction=direction)
-            d.text((x, y), text, font=font, fill=base_col,
-                   stroke_width=sw, stroke_fill=scol, direction=direction)
+            for i, ln in enumerate(lns):
+                ly = y0 + i * lh
+                tw = d.textlength(ln, font=font, direction=direction)
+                x = (W - tw) / 2
+                if style.get("glow"):
+                    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+                    ImageDraw.Draw(glow).text((x, ly), ln, font=font,
+                                              fill=style["glow"], direction=direction)
+                    layer = Image.alpha_composite(layer, glow.filter(ImageFilter.GaussianBlur(18)))
+                    d = ImageDraw.Draw(layer)
+                if style.get("chroma"):
+                    off = style["chroma"]
+                    d.text((x - off, ly), ln, font=font, fill=(255, 0, 60, 200), direction=direction)
+                    d.text((x + off, ly), ln, font=font, fill=(0, 255, 235, 200), direction=direction)
+                d.text((x, ly), ln, font=font, fill=base_col,
+                       stroke_width=sw, stroke_fill=scol, direction=direction)
         if style.get("blur"):
             soft = layer.filter(ImageFilter.GaussianBlur(style["blur"]))
             layer = Image.alpha_composite(soft, layer)
