@@ -324,13 +324,22 @@ def _audio_pass(video_tmp, narration, starts, sfx_events, cfg, workdir, total_du
     _run(cmd, "audio pass")
 
 def _size_guard(out_path, cfg, workdir):
+    """Keep the delivered file under the cap. The re-encode is the last thing
+    alive in a process that just built the whole reel, so it must stay cheap:
+    preset "slow" held x264's frame buffers long enough to blow a 512MB free
+    instance right after the audio pass, and one thread keeps the per-thread
+    buffers down. The cap itself is env-tunable (bot/config.py MAX_MB).
+    (c) Ahmed Esmat"""
     mb = os.path.getsize(out_path) / 1e6
-    if mb <= cfg.get("max_mb", 15.5):
+    cap = cfg.get("max_mb", 15.5)
+    if mb <= cap:
         return out_path, mb
     crf = cfg.get("crf", 22) + 4
     fixed = out_path.replace(".mp4", "_small.mp4")
+    _mem("size re-encode start (%.1fMB > %.1fMB cap)" % (mb, cap))
     _run(["ffmpeg", "-y", "-i", out_path, "-c:v", "libx264", "-crf", str(crf),
-          "-preset", "slow", "-c:a", "copy", fixed], "size re-encode")
+          "-preset", cfg.get("size_preset", "veryfast"), "-threads", "1",
+          "-c:a", "copy", fixed], "size re-encode")
     os.replace(fixed, out_path)
     return out_path, os.path.getsize(out_path) / 1e6
 
@@ -389,6 +398,12 @@ def build_from_script(script, cfg, workdir, out_path):
     else:
         vtmp = _video_pass(clips, overlays, cfg, workdir, total)
     _mem("video pass done")
+    # the visual track is on disk now: drop the per-scene still/overlay lists so
+    # the audio pass and any size re-encode run with the freed headroom
+    overlays = clips = None
+    import gc
+    gc.collect()
+    _mem("freed overlay list")
     _audio_pass(vtmp, narration, starts, sfx_events, cfg, workdir, total, out_path)
     out_path, mb = _size_guard(out_path, cfg, workdir)
 

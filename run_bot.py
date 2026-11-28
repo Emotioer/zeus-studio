@@ -76,6 +76,16 @@ def _start_http_server():
                 if job.get("note"):
                     payload["note"] = job["note"]
                 _json_response(self, 200, payload)
+            elif path == "/api/version":
+                if not self._authorized():
+                    return
+                from bot import config
+                _json_response(self, 200, {
+                    "sha": os.environ.get("RENDER_GIT_COMMIT", "")[:12],
+                    "max_mb": config.MAX_MB,
+                    "preset": config.RENDER_PRESET,
+                    "crf": config.RENDER_CRF,
+                })
             elif path == "/api/templates":
                 if not self._authorized():
                     return

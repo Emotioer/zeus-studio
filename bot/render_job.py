@@ -6,6 +6,8 @@ import os
 
 from zeus_studio import director, formats, metadata, pipeline, stories
 
+from . import config
+
 TEMPLATE_LABELS = {
     "storytime": "حكاية", "horror-karaoke": "رعب", "motivation": "تحفيز",
     "news-break": "أخبار", "quick-fact": "معلومة سريعة", "gaming-hype": "جيمينج",
@@ -58,7 +60,7 @@ def build_reel_for_topic(topic, workdir, out_path, preset="ultrafast", crf=26,
     cfg.update(formats.FORMATS[fmt])
     cfg.update({
         "fps": 24, "crf": crf, "preset": preset, "video_bitrate": None,
-        "audio_bitrate": "96k", "target_size_mb": 16, "max_mb": 15.5,
+        "audio_bitrate": "96k", "target_size_mb": 16, "max_mb": config.MAX_MB,
         "max_duration_s": 59, "hook_auto": True,
         # low-memory path for small instances: one encode per scene, hard cuts
         "transition": "cut", "per_scene_render": True,
