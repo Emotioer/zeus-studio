@@ -99,8 +99,13 @@ def _start_http_server():
                 if not self._authorized():
                     return
                 from zeus_studio import scripting
+                from bot.render_job import QUALITY as _Q, DEFAULT_QUALITY as _DQ
                 _json_response(self, 200, {
                     "templates": scripting.list_templates(),
+                    "qualities": [{"id": k, "label_ar": v["label_ar"],
+                                   "width": v["width"], "height": v["height"]}
+                                  for k, v in _Q.items()],
+                    "default_quality": _DQ,
                     "limits": {"words": [scripting.MIN_WORDS, scripting.MAX_WORDS],
                                "seconds": [scripting.MIN_SECONDS, scripting.MAX_SECONDS],
                                "hook_words": scripting.HOOK_WORDS},
@@ -371,7 +376,8 @@ def _start_http_server():
             if voice in ("default", ""):
                 voice = None
             api_id = BRIDGE.create_job(topic, voice=voice, fmt=template,
-                                       script=script if isinstance(script, dict) else None)
+                                       script=script if isinstance(script, dict) else None,
+                                       quality=payload.get("quality"))
             BRIDGE.submit(api_id)
             _json_response(self, 200, {"id": api_id})
 

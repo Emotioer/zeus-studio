@@ -49,9 +49,24 @@ def make_script(topic, max_scenes=5):
     return script
 
 
+# quality tiers: scene render size. Output is exactly this size, so the
+# phone picks speed vs sharpness per render. (c) Ahmed Esmat
+QUALITY = {
+    "fast": {"width": 480, "height": 854, "label_ar": "سريع"},
+    "standard": {"width": 720, "height": 1280, "label_ar": "عادي"},
+    "high": {"width": 1080, "height": 1920, "label_ar": "عالي"},
+}
+DEFAULT_QUALITY = "standard"
+
+
+def norm_quality(q):
+    q = (q or "").strip().lower()
+    return q if q in QUALITY else DEFAULT_QUALITY
+
+
 def build_reel_for_topic(topic, workdir, out_path, preset="ultrafast", crf=26,
                          max_scenes=5, tts_voice=None, fmt=None,
-                         script=None, narration_override=None):
+                         script=None, narration_override=None, quality=None):
     """Returns dict: out, size_mb, title, hashtags, hook, question."""
     topic = topic.strip()
     script = script or make_script(topic, max_scenes)
@@ -64,8 +79,9 @@ def build_reel_for_topic(topic, workdir, out_path, preset="ultrafast", crf=26,
         "max_duration_s": 59, "hook_auto": True,
         # low-memory path for small instances: one encode per scene, hard cuts
         "transition": "cut", "per_scene_render": True,
-        # his call (22:47): 480p vertical + everything tuned for speed
-        "width": 480, "height": 854,
+        # scene size comes from the quality tier (fast/standard/high)
+        "width": QUALITY[norm_quality(quality)]["width"],
+        "height": QUALITY[norm_quality(quality)]["height"],
         "tts_voice": tts_voice,
         # sound kit: the template's own bed + beat cues + ducking (phase 3)
         "sound_kit": True,

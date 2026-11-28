@@ -67,12 +67,13 @@ class ApiBridge:
         return None
 
     # -- called from HTTP threads -------------------------------------------
-    def create_job(self, topic, voice=None, fmt=None, script=None):
+    def create_job(self, topic, voice=None, fmt=None, script=None, quality=None):
         self.cleanup()
         api_id = uuid.uuid4().hex[:8]
         with self.lock:
             self.jobs[api_id] = {
                 "topic": topic, "voice": voice, "fmt": fmt, "script": script,
+                "quality": quality,
                 "status": "queued", "out": None, "error": None,
                 "note": None, "ts": time.time(),
             }
@@ -142,6 +143,7 @@ class ApiBridge:
                 return
             topic, voice, fmt = job["topic"], job["voice"], job["fmt"]
             given_script = job.get("script")
+            quality = job.get("quality")
         fmt = fmt or pick_format(topic)
         want_native = voice == NATIVE_VOICE_ID
         tts_voice = None if want_native else voice
@@ -175,7 +177,7 @@ class ApiBridge:
                 res = await loop.run_in_executor(
                     None, build_reel_for_topic, topic, workdir, out_path,
                     config.RENDER_PRESET, config.RENDER_CRF, config.MAX_SCENES,
-                    tts_voice, fmt, script, override)
+                    tts_voice, fmt, script, override, quality)
             except Exception as exc:
                 self.set_status(api_id, "failed", error=str(exc)[:300])
                 return
