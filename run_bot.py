@@ -110,6 +110,18 @@ def _start_http_server():
                     return
                 from zeus_studio import world
                 _json_response(self, 200, world.catalogue())
+            elif path == "/api/studio/sound":
+                if not self._authorized():
+                    return
+                from zeus_studio import soundkit, scripting
+                tpl = parse_qs(urlparse(self.path).query).get("template", [""])[0]
+                if tpl:
+                    kit = soundkit.kit_for(tpl)
+                    _json_response(self, 200, {"template": tpl, "kit": kit})
+                else:
+                    _json_response(self, 200, {"kits": [
+                        {"template": t["id"], "name_ar": t["name_ar"],
+                         "kit": soundkit.kit_for(t["id"])} for t in scripting.TEMPLATES]})
             elif path == "/api/studio/series":
                 if not self._authorized():
                     return
@@ -201,7 +213,7 @@ def _start_http_server():
             path = urlparse(self.path).path
             if path not in ("/api/render", "/api/narration/result",
                             "/api/studio/validate", "/api/studio/script",
-                            "/api/studio/world"):
+                            "/api/studio/world", "/api/studio/sound"):
                 body = "not found".encode()
                 self.send_response(404)
                 self.send_header("Content-Length", str(len(body)))
@@ -255,6 +267,17 @@ def _start_http_server():
                     store[series_id] = cur
                 _w.save_store(store_path, store)
                 _json_response(self, 200, {"world": store[series_id]})
+                return
+            if path == "/api/studio/sound":
+                from zeus_studio import soundkit
+                script = payload.get("script") or {}
+                if not isinstance(script, dict) or not script.get("scenes"):
+                    _json_response(self, 400, {"error": "script with scenes required"})
+                    return
+                plan = soundkit.build_plan(script, payload.get("template"),
+                                           payload.get("durations"))
+                _json_response(self, 200, {"plan": plan,
+                                           "text_ar": soundkit.plan_text(plan)})
                 return
             if path == "/api/studio/validate":
                 from zeus_studio import validator
