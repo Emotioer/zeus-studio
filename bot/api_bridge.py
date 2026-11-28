@@ -67,12 +67,12 @@ class ApiBridge:
         return None
 
     # -- called from HTTP threads -------------------------------------------
-    def create_job(self, topic, voice=None, fmt=None):
+    def create_job(self, topic, voice=None, fmt=None, script=None):
         self.cleanup()
         api_id = uuid.uuid4().hex[:8]
         with self.lock:
             self.jobs[api_id] = {
-                "topic": topic, "voice": voice, "fmt": fmt,
+                "topic": topic, "voice": voice, "fmt": fmt, "script": script,
                 "status": "queued", "out": None, "error": None,
                 "note": None, "ts": time.time(),
             }
@@ -141,6 +141,7 @@ class ApiBridge:
             if job is None:
                 return
             topic, voice, fmt = job["topic"], job["voice"], job["fmt"]
+            given_script = job.get("script")
         fmt = fmt or pick_format(topic)
         want_native = voice == NATIVE_VOICE_ID
         tts_voice = None if want_native else voice
@@ -152,11 +153,11 @@ class ApiBridge:
             os.makedirs(config.OUT_ROOT, exist_ok=True)
             self.set_status(api_id, "rendering")
             loop = asyncio.get_running_loop()
-            script, override, note = None, None, None
+            script, override, note = given_script, None, None
             if want_native:
                 # register the narration lines, then wait for the agent to
                 # synthesize them (it polls /api/narration/pending).
-                script = make_script(topic, config.MAX_SCENES)
+                script = given_script or make_script(topic, config.MAX_SCENES)
                 texts = [s["text"] for s in script["scenes"]]
                 req_id = RELAY.request_batch(texts, config.OUT_ROOT)
                 self.set_status(api_id, "narrating")

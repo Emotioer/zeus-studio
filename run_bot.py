@@ -95,6 +95,16 @@ def _start_http_server():
                 items += [{"id": k, "label": TEMPLATE_LABELS.get(k, k)}
                           for k in formats.FORMATS.keys()]
                 _json_response(self, 200, {"templates": items})
+            elif path == "/api/studio/templates":
+                if not self._authorized():
+                    return
+                from zeus_studio import scripting
+                _json_response(self, 200, {
+                    "templates": scripting.list_templates(),
+                    "limits": {"words": [scripting.MIN_WORDS, scripting.MAX_WORDS],
+                               "seconds": [scripting.MIN_SECONDS, scripting.MAX_SECONDS],
+                               "hook_words": scripting.HOOK_WORDS},
+                })
             elif path == "/api/voices":
                 if not self._authorized():
                     return
@@ -170,7 +180,8 @@ def _start_http_server():
 
         def do_POST(self):
             path = urlparse(self.path).path
-            if path not in ("/api/render", "/api/narration/result"):
+            if path not in ("/api/render", "/api/narration/result",
+                            "/api/studio/validate", "/api/studio/script"):
                 body = "not found".encode()
                 self.send_response(404)
                 self.send_header("Content-Length", str(len(body)))
@@ -196,11 +207,41 @@ def _start_http_server():
                 return
             try:
                 length = int(self.headers.get("Content-Length", "0"))
-                payload = json.loads(self.rfile.read(min(length, 4096)) or b"{}")
+                payload = json.loads(self.rfile.read(min(length, 131072)) or b"{}")
             except (ValueError, json.JSONDecodeError):
                 _json_response(self, 400, {"error": "bad json"})
                 return
+            if path == "/api/studio/validate":
+                from zeus_studio import validator
+                script = payload.get("script") or {}
+                if not isinstance(script, dict):
+                    _json_response(self, 400, {"error": "script must be an object"})
+                    return
+                _json_response(self, 200, validator.validate(
+                    script, payload.get("template")))
+                return
+            if path == "/api/studio/script":
+                from zeus_studio import storycraft
+                tpl = (payload.get("template") or "horror-tale").strip()
+                script = storycraft.compose_with_hook(
+                    tpl, payload.get("hook"), seed=payload.get("seed"))
+                if script is None:
+                    _json_response(self, 400, {
+                        "error": "template unknown or banks too thin",
+                        "template": tpl})
+                    return
+                _json_response(self, 200, {"script": script})
+                return
             topic = (payload.get("topic") or "").strip()
+            script = payload.get("script")
+            if isinstance(script, dict):
+                from zeus_studio import validator
+                report = validator.validate(script, payload.get("template"))
+                if not report["ok"]:
+                    _json_response(self, 400, {"error": report["summary_ar"],
+                                               "report": report})
+                    return
+                topic = (topic or script.get("title") or "").strip() or "حكاية"
             if not topic:
                 _json_response(self, 400, {"error": "topic required"})
                 return
@@ -210,7 +251,8 @@ def _start_http_server():
             voice = payload.get("voice") or None
             if voice in ("default", ""):
                 voice = None
-            api_id = BRIDGE.create_job(topic, voice=voice, fmt=template)
+            api_id = BRIDGE.create_job(topic, voice=voice, fmt=template,
+                                       script=script if isinstance(script, dict) else None)
             BRIDGE.submit(api_id)
             _json_response(self, 200, {"id": api_id})
 
