@@ -52,9 +52,9 @@ def make_script(topic, max_scenes=5):
 # quality tiers: scene render size. Output is exactly this size, so the
 # phone picks speed vs sharpness per render. (c) Ahmed Esmat
 QUALITY = {
-    "fast": {"width": 480, "height": 854, "label_ar": "سريع"},
-    "standard": {"width": 720, "height": 1280, "label_ar": "عادي"},
-    "high": {"width": 1080, "height": 1920, "label_ar": "عالي"},
+    "fast": {"width": 480, "height": 854, "label_ar": "سريع", "cap_mb": 14, "crf": 31},
+    "standard": {"width": 720, "height": 1280, "label_ar": "عادي", "cap_mb": 24, "crf": 30},
+    "high": {"width": 1080, "height": 1920, "label_ar": "عالي", "cap_mb": 40, "crf": 28},
 }
 DEFAULT_QUALITY = "fast"  # 720p render was killed on the free tier (test 41ced40d); fast until fixed
 
@@ -75,8 +75,8 @@ def build_reel_for_topic(topic, workdir, out_path, preset="ultrafast", crf=26,
     cfg = dict(director.DEFAULT_CONFIG)
     cfg.update(formats.FORMATS[fmt])
     cfg.update({
-        "fps": 24, "crf": crf, "preset": preset, "video_bitrate": None,
-        "audio_bitrate": "96k", "target_size_mb": 16, "max_mb": config.MAX_MB,
+        "fps": 24, "crf": max(crf, QUALITY[norm_quality(quality)]["crf"]), "preset": preset, "video_bitrate": None,
+        "audio_bitrate": "96k", "target_size_mb": 16, "max_mb": min(config.MAX_MB, QUALITY[norm_quality(quality)]["cap_mb"]),
         "max_duration_s": 59, "hook_auto": True,
         # low-memory path for small instances: one encode per scene, hard cuts
         "transition": "cut", "per_scene_render": True,

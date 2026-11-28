@@ -198,7 +198,8 @@ def _video_pass(clips, overlays, cfg, workdir, total_dur, tail=None):
         fc.append("%s[%d:v]overlay=0:0:enable='%s'[%s]" % (last, idx, enable, out))
         last = "[%s]" % out
     grade = visuals.GRADE_FILTERS.get(cfg.get("grade", "none"), "null")
-    mfx = visuals.motion_fx_filters(cfg.get("shake"), cfg.get("grain", 0), cfg.get("flicker"))
+    mfx = visuals.motion_fx_filters(cfg.get("shake"), cfg.get("grain", 0), cfg.get("flicker"),
+                                    w=cfg.get("width", 1080), h=cfg.get("height", 1920))
     tail_filters = [f for f in (grade, mfx, "format=yuv420p") if f]
     fc.append("%s%s[vout]" % (last, ",".join(tail_filters)))
     tmp = os.path.join(workdir, "video_pass.mp4")
@@ -250,7 +251,8 @@ def _video_pass_per_scene(clips, overlays, cfg, workdir, total_dur):
     demuxer + decoder thread (~10-12 MB each on the free tier). (c) Ahmed Esmat"""
     kb_default = cfg.get("kenburns", "in")
     grade = visuals.GRADE_FILTERS.get(cfg.get("grade", "none"), "null")
-    mfx = visuals.motion_fx_filters(cfg.get("shake"), cfg.get("grain", 0), cfg.get("flicker"))
+    mfx = visuals.motion_fx_filters(cfg.get("shake"), cfg.get("grain", 0), cfg.get("flicker"),
+                                    w=cfg.get("width", 1080), h=cfg.get("height", 1920))
     tail_filters = [f for f in (grade, mfx, "format=yuv420p") if f]
     ow, oh = cfg.get("width", 1080), cfg.get("height", 1920)
     # pre-scale source stills to ~1.35x output height: enough headroom for the
@@ -351,14 +353,19 @@ def _size_guard(out_path, cfg, workdir):
     cap = cfg.get("max_mb", 15.5)
     if mb <= cap:
         return out_path, mb
-    crf = cfg.get("crf", 22) + 4
-    fixed = out_path.replace(".mp4", "_small.mp4")
-    _mem("size re-encode start (%.1fMB > %.1fMB cap)" % (mb, cap))
-    _run(["ffmpeg", "-y", "-i", out_path, "-c:v", "libx264", "-crf", str(crf),
-          "-preset", cfg.get("size_preset", "veryfast"), "-threads", "1",
-          "-c:a", "copy", fixed], "size re-encode")
-    os.replace(fixed, out_path)
-    return out_path, os.path.getsize(out_path) / 1e6
+    crf = cfg.get("crf", 22)
+    for attempt in range(3):
+        crf += 5
+        fixed = out_path.replace(".mp4", "_small.mp4")
+        _mem("size re-encode start (%.1fMB > %.1fMB cap, crf %d)" % (mb, cap, crf))
+        _run(["ffmpeg", "-y", "-i", out_path, "-c:v", "libx264", "-crf", str(crf),
+              "-preset", cfg.get("size_preset", "veryfast"), "-threads", "1",
+              "-c:a", "copy", fixed], "size re-encode")
+        os.replace(fixed, out_path)
+        mb = os.path.getsize(out_path) / 1e6
+        if mb <= cap:
+            break
+    return out_path, mb
 
 # ------------------------------------------------------------------ public API
 def build_from_script(script, cfg, workdir, out_path):

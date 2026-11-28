@@ -143,12 +143,12 @@ GRADE_FILTERS = {
     "none":      "null",
 }
 
-def motion_fx_filters(shake=False, grain=7, flicker=False):
+def motion_fx_filters(shake=False, grain=7, flicker=False, w=1080, h=1920):
     """Subtle handheld shake + animated film grain (+ optional horror flicker)."""
     parts = []
     if shake:
         parts.append("crop=iw-24:ih-24:(in_w-out_w)/2+6*sin(2*PI*t*0.9):(in_h-out_h)/2+6*cos(2*PI*t*1.3)")
-        parts.append("scale=1080:1920")
+        parts.append("scale=%d:%d" % (w, h))
     if grain:
         parts.append("noise=alls=%d:allf=t+u" % grain)
     if flicker:
