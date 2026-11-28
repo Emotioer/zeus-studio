@@ -285,6 +285,9 @@ def _one_pass(tpl, seed, hook_override=None):
 
     mood = (QUESTIONS.get(tpl["id"]) or ("horror",))[0]
     question = cliffhangers.pick(mood, seed=rng.random())
+    recap_ar = None
+    if tpl["id"] == "series-part" and bank.get("recap"):
+        recap_ar = rng.choice(bank["recap"])
     text = " ".join(s["text"] for s in scenes)
     script = {
         "title": tpl["name_ar"],
@@ -297,6 +300,8 @@ def _one_pass(tpl, seed, hook_override=None):
         "scenes": scenes,
         "_keywords": KEYWORDS.get(tpl["id"], ""),
     }
+    if recap_ar:
+        script["recap_ar"] = recap_ar   # shown as a card, never narrated
     return script
 
 

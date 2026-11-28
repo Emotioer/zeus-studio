@@ -43,8 +43,9 @@ TEMPLATES = [
         "visual_style": "cctv-grain",
         "sound_kit": "series-core",
         "ending": "cliffhanger",
+        # no spoken recap beat: "اللي فات" is a written card so the first two
+        # seconds stay the hook (his call, 07:40)
         "beats": [
-            {"id": "recap", "label_ar": "اللي فات", "min_lines": 1, "max_lines": 1, "words": [6, 20]},
             {"id": "hook", "label_ar": "هوك الحلقة", "min_lines": 1, "max_lines": 1, "words": [8, 18]},
             {"id": "body", "label_ar": "الحدث", "min_lines": 2, "max_lines": 5, "words": [10, 28]},
             {"id": "turn", "label_ar": "القلب", "min_lines": 1, "max_lines": 1, "words": [10, 26]},

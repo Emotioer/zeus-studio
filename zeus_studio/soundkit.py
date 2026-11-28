@@ -72,6 +72,15 @@ SOUND_KITS = {
     },
 }
 
+# Reel formats (the app's template picker) map onto a story template's kit.
+FORMAT_TO_TEMPLATE = {
+    "horror-karaoke": "horror-tale", "storytime": "series-part",
+    "quick-fact": "shock-fact", "news-break": "shock-fact",
+    "gaming-hype": "shock-fact", "hormozi-ar": "shock-fact",
+    "motivation": "before-after", "podcast-clip": "before-after",
+    "doc-cinematic": "mini-investigation", "vaporwave-edit": "last-message",
+}
+
 # Extra recipes the kits need, synthesized once with the rest of the library.
 EXTRA_RECIPES = ("creak",)
 
@@ -99,7 +108,10 @@ def ensure_library(sfx_dir):
 
 
 def kit_for(template_id):
-    return dict(SOUND_KITS.get(template_id) or SOUND_KITS["horror-tale"])
+    tid = template_id or ""
+    if tid not in SOUND_KITS:
+        tid = FORMAT_TO_TEMPLATE.get(tid, "horror-tale")
+    return dict(SOUND_KITS.get(tid) or SOUND_KITS["horror-tale"])
 
 
 def build_plan(script, template_id=None, durations=None):
@@ -109,7 +121,9 @@ def build_plan(script, template_id=None, durations=None):
     uses the validator's estimate, so the sheet is still usable offline.
     """
     tpl_id = template_id or script.get("template") or "horror-tale"
-    tpl = scripting.get(tpl_id)
+    tpl = scripting.get(tpl_id) or scripting.get(FORMAT_TO_TEMPLATE.get(tpl_id, ""))
+    if tpl:
+        tpl_id = tpl["id"]
     kit = kit_for(tpl_id)
     scenes = script.get("scenes") or []
     if not scenes:

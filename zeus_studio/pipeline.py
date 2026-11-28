@@ -303,7 +303,12 @@ def _audio_pass(video_tmp, narration, starts, sfx_events, cfg, workdir, total_du
         ms = int((st + 0.12) * 1000)
         mix.append("[%d:a]aresample=44100,adelay=%d|%d[n%d]" % (idx, ms, ms, idx))
         inputs.append("[n%d]" % idx); idx += 1
-    if cfg.get("music"):
+    if cfg.get("kit_track"):
+        # the sound kit rendered offline: one bed with its ducking and cues baked in
+        cmd += ["-i", cfg["kit_track"]]
+        mix.append("[%d:a]aresample=44100,atrim=0:%.3f,volume=1.0[mus]" % (idx, total_dur))
+        inputs.append("[mus]"); idx += 1
+    elif cfg.get("music"):
         bed = audio.ensure_library(os.path.join(workdir, "sfx"))[cfg["music"]]
         cmd += ["-stream_loop", "-1", "-i", bed]
         mix.append("[%d:a]volume=%.2f,atrim=0:%.3f[mus]" % (idx, cfg.get("music_volume", 0.22), total_dur))
@@ -381,17 +386,30 @@ def build_from_script(script, cfg, workdir, out_path):
         total += end[1] - td
     overlays_end = len(overlays)
 
-    # sfx events: keyword hooks + hook riser + endcard heartbeat
+    # sound kit: the template's own cue sheet, timed to the real narration
     sfx_events = []
-    if cfg.get("keyword_sfx", True):
+    if cfg.get("sound_kit"):
+        from . import soundkit
+        kit_plan = soundkit.build_plan(
+            script, cfg.get("template") or script.get("template"), durations=durs)
+        libdir = os.path.join(workdir, "sfx")
+        soundkit.ensure_library(libdir)
+        cfg["kit_track"] = soundkit.render_track(
+            kit_plan, libdir, os.path.join(workdir, "kit.wav"))
+        cfg["music"] = None          # the bed lives inside the kit track
+        cfg["kit_plan"] = kit_plan
+        sfx_events = []              # cues are baked in too
+        _mem("sound kit rendered (%d cues)" % len(kit_plan["cues"]))
+    elif cfg.get("keyword_sfx", True):
         for s, st in zip(scenes, starts):
             for kw, name in audio.KEYWORD_SFX.items():
                 if kw in s["text"]:
                     sfx_events.append((name, st + 0.1))
-    if "riser" in cfg.get("sfx", []):
-        sfx_events.append(("riser", 0.0))
-    if end:
-        sfx_events.append(("heartbeat", total - end[1]))
+    if not cfg.get("sound_kit"):
+        if "riser" in cfg.get("sfx", []):
+            sfx_events.append(("riser", 0.0))
+        if end:
+            sfx_events.append(("heartbeat", total - end[1]))
 
     if cfg.get("per_scene_render"):
         vtmp = _video_pass_per_scene(clips, overlays, cfg, workdir, total)

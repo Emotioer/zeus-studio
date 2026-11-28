@@ -67,6 +67,9 @@ def build_reel_for_topic(topic, workdir, out_path, preset="ultrafast", crf=26,
         # his call (22:47): 480p vertical + everything tuned for speed
         "width": 480, "height": 854,
         "tts_voice": tts_voice,
+        # sound kit: the template's own bed + beat cues + ducking (phase 3)
+        "sound_kit": True,
+        "template": (script or {}).get("template") or fmt,
         "narration_override": narration_override,
     })
     import sys
