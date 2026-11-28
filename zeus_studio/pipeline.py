@@ -15,6 +15,18 @@ from . import audio, captions, cliffhangers, director, hooks, signature, tts, vi
 
 W, H = 1080, 1920
 
+def _sfx_cache_dir():
+    """One SFX library per process, not per render.
+
+    Synthesizing the 30s drone from scratch inside every render's workdir cost
+    minutes on a free-tier CPU (a 900-tap convolve over 1.3M samples); the
+    sounds never change between renders, so build them once and reuse."""
+    import tempfile
+    d = os.path.join(tempfile.gettempdir(), "zeus_sfx")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
 def _run(cmd, label):
     import sys
     print("STAGE: %s" % label, file=sys.stderr, flush=True)
@@ -309,11 +321,11 @@ def _audio_pass(video_tmp, narration, starts, sfx_events, cfg, workdir, total_du
         mix.append("[%d:a]aresample=44100,atrim=0:%.3f,volume=1.0[mus]" % (idx, total_dur))
         inputs.append("[mus]"); idx += 1
     elif cfg.get("music"):
-        bed = audio.ensure_library(os.path.join(workdir, "sfx"))[cfg["music"]]
+        bed = audio.ensure_library(_sfx_cache_dir())[cfg["music"]]
         cmd += ["-stream_loop", "-1", "-i", bed]
         mix.append("[%d:a]volume=%.2f,atrim=0:%.3f[mus]" % (idx, cfg.get("music_volume", 0.22), total_dur))
         inputs.append("[mus]"); idx += 1
-    lib = audio.ensure_library(os.path.join(workdir, "sfx"))
+    lib = audio.ensure_library(_sfx_cache_dir())
     for k, (name, t0) in enumerate(sfx_events):
         if name not in lib:
             continue
@@ -392,7 +404,7 @@ def build_from_script(script, cfg, workdir, out_path):
         from . import soundkit
         kit_plan = soundkit.build_plan(
             script, cfg.get("template") or script.get("template"), durations=durs)
-        libdir = os.path.join(workdir, "sfx")
+        libdir = _sfx_cache_dir()
         soundkit.ensure_library(libdir)
         cfg["kit_track"] = soundkit.render_track(
             kit_plan, libdir, os.path.join(workdir, "kit.wav"))
