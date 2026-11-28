@@ -105,6 +105,25 @@ def _start_http_server():
                                "seconds": [scripting.MIN_SECONDS, scripting.MAX_SECONDS],
                                "hook_words": scripting.HOOK_WORDS},
                 })
+            elif path == "/api/studio/world":
+                if not self._authorized():
+                    return
+                from zeus_studio import world
+                _json_response(self, 200, world.catalogue())
+            elif path == "/api/studio/series":
+                if not self._authorized():
+                    return
+                from bot import config
+                from zeus_studio import world
+                store = world.load_store(os.path.join(config.OUT_ROOT,
+                                                      "studio_worlds.json"))
+                items = [{"series_id": w.get("series_id"),
+                          "title_ar": w.get("title_ar"),
+                          "style": w.get("style"),
+                          "parts": len(w.get("parts") or []),
+                          "cast": w.get("cast"), "places": w.get("places")}
+                         for w in store.values()]
+                _json_response(self, 200, {"series": items})
             elif path == "/api/voices":
                 if not self._authorized():
                     return
@@ -181,7 +200,8 @@ def _start_http_server():
         def do_POST(self):
             path = urlparse(self.path).path
             if path not in ("/api/render", "/api/narration/result",
-                            "/api/studio/validate", "/api/studio/script"):
+                            "/api/studio/validate", "/api/studio/script",
+                            "/api/studio/world"):
                 body = "not found".encode()
                 self.send_response(404)
                 self.send_header("Content-Length", str(len(body)))
@@ -211,6 +231,31 @@ def _start_http_server():
             except (ValueError, json.JSONDecodeError):
                 _json_response(self, 400, {"error": "bad json"})
                 return
+            if path == "/api/studio/world":
+                from bot import config
+                from zeus_studio import world as _w
+                store_path = os.path.join(config.OUT_ROOT, "studio_worlds.json")
+                store = _w.load_store(store_path)
+                action = (payload.get("action") or "new").strip()
+                series_id = (payload.get("series_id") or "").strip()
+                if action == "new" or not series_id:
+                    series_id = series_id or ("s%d" % (len(store) + 1))
+                    store[series_id] = _w.new_world(
+                        series_id, payload.get("title_ar") or "مسلسل جديد",
+                        style=payload.get("style") or "noir-night",
+                        cast=payload.get("cast"), place_ids=payload.get("places"),
+                        seed=payload.get("seed"))
+                else:
+                    cur = store.get(series_id) or _w.new_world(series_id, "مسلسل")
+                    for k in ("title_ar", "style", "cast", "places", "timeline"):
+                        if payload.get(k) is not None:
+                            cur[k] = payload[k]
+                    if payload.get("style"):
+                        cur["style_lock"] = _w.style_lock(payload["style"])
+                    store[series_id] = cur
+                _w.save_store(store_path, store)
+                _json_response(self, 200, {"world": store[series_id]})
+                return
             if path == "/api/studio/validate":
                 from zeus_studio import validator
                 script = payload.get("script") or {}
@@ -225,6 +270,20 @@ def _start_http_server():
                 tpl = (payload.get("template") or "horror-tale").strip()
                 script = storycraft.compose_with_hook(
                     tpl, payload.get("hook"), seed=payload.get("seed"))
+                series_id = (payload.get("series_id") or "").strip()
+                if script is not None and series_id:
+                    from bot import config
+                    from zeus_studio import world as _w
+                    store = _w.load_store(os.path.join(config.OUT_ROOT,
+                                                       "studio_worlds.json"))
+                    w = store.get(series_id)
+                    if w:
+                        script = _w.apply_world(script, w)
+                        recap = _w.recap_line(w, int(payload.get("part") or len(w.get("parts") or []) + 1))
+                        if recap:
+                            # keep the hook in the first 8 words: the recap is
+                            # carried as a card/caption, not spoken first
+                            script["recap_ar"] = recap
                 if script is None:
                     _json_response(self, 400, {
                         "error": "template unknown or banks too thin",
