@@ -66,7 +66,8 @@ def norm_quality(q):
 
 def build_reel_for_topic(topic, workdir, out_path, preset="ultrafast", crf=26,
                          max_scenes=5, tts_voice=None, fmt=None,
-                         script=None, narration_override=None, quality=None):
+                         script=None, narration_override=None, quality=None,
+                         style=None, sound=None):
     """Returns dict: out, size_mb, title, hashtags, hook, question."""
     topic = topic.strip()
     script = script or make_script(topic, max_scenes)
@@ -88,6 +89,18 @@ def build_reel_for_topic(topic, workdir, out_path, preset="ultrafast", crf=26,
         "template": (script or {}).get("template") or fmt,
         "narration_override": narration_override,
     })
+    # studio picks: a locked visual style and/or another template's sound kit
+    if style:
+        from zeus_studio import world as _world
+        if style in _world.STYLE_LOCKS:
+            lock = _world.style_lock(style)
+            for k in ("grade", "caption_style", "grain", "flicker", "transition"):
+                if k in lock and k != "transition":
+                    cfg[k] = lock[k]
+    if sound:
+        from zeus_studio import soundkit as _sk
+        if sound in _sk.SOUND_KITS:
+            cfg["template"] = sound
     import sys
     print("JOB: render start for topic=%r" % topic, file=sys.stderr, flush=True)
     res = pipeline.build_from_script(script, cfg, workdir, out_path)

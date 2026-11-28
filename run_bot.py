@@ -372,12 +372,22 @@ def _start_http_server():
                     tpl = _scr.get(template)
                     template = (tpl or {}).get("format") or script.get("format")
                 template = template or script.get("format")
+            if not isinstance(script, dict) and template:
+                # a studio story-template id with no script: compose one that
+                # follows that template's shape, then render it
+                from zeus_studio import formats as _fmts2, scripting as _scr2, storycraft as _sc2
+                if template not in _fmts2.FORMATS and _scr2.get(template):
+                    script = _sc2.compose(template, seed=payload.get("seed"))
+                    if isinstance(script, dict):
+                        template = (_scr2.get(template) or {}).get("format") or script.get("format")
             voice = payload.get("voice") or None
             if voice in ("default", ""):
                 voice = None
             api_id = BRIDGE.create_job(topic, voice=voice, fmt=template,
                                        script=script if isinstance(script, dict) else None,
-                                       quality=payload.get("quality"))
+                                       quality=payload.get("quality"),
+                                       style=payload.get("style") or None,
+                                       sound=payload.get("sound") or None)
             BRIDGE.submit(api_id)
             _json_response(self, 200, {"id": api_id})
 
