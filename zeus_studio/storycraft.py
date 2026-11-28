@@ -250,35 +250,42 @@ def _one_pass(tpl, seed, hook_override=None):
         for text in picked:
             scenes.append({"text": text.strip(), "beat": beat["id"]})
 
-    # pad with detail lines and unused beat lines until the word target is met
-    pool = list(bank["detail"])
+    # pad with unused lines from each beat (only into that beat) plus detail
+    # lines (into any beat that still has room), so the story stays in order
+    pool = []
     for b in tpl["beats"]:
-        used = [s["text"] for s in scenes if s["beat"] == b["id"]]
-        pool += [t for t in (bank.get(b["id"]) or []) if t.strip() not in used]
+        used = [x["text"] for x in scenes if x["beat"] == b["id"]]
+        pool += [(b["id"], t.strip()) for t in (bank.get(b["id"]) or [])
+                 if t.strip() not in used]
+    pool += [("detail", t.strip()) for t in bank["detail"]]
     rng.shuffle(pool)
     guard = 0
     while validator.count_words({"scenes": scenes}) < scripting.MIN_WORDS + 6 and pool and guard < 40:
         guard += 1
-        extra = pool.pop()
-        target = None
-        for b in tpl["beats"]:
-            if sum(1 for s in scenes if s["beat"] == b["id"]) < b["max_lines"]:
-                target = b
-                break
-        if target is None:
-            break
-        scenes.insert(rng.randrange(1, len(scenes) + 1), {"text": extra.strip(), "beat": target["id"]})
+        bid, extra = pool.pop()
+        if bid == "detail":
+            room = [b for b in tpl["beats"]
+                    if sum(1 for x in scenes if x["beat"] == b["id"]) < b["max_lines"]]
+            if not room:
+                continue
+            target = room[-1]
+        else:
+            target = next((b for b in tpl["beats"] if b["id"] == bid), None)
+            if target is None or sum(1 for x in scenes if x["beat"] == bid) >= target["max_lines"]:
+                continue
+        last = max([i for i, x in enumerate(scenes) if x["beat"] == target["id"]] or [-1])
+        scenes.insert(last + 1, {"text": extra, "beat": target["id"]})
 
     first = scenes[0]
-    # keep beat tags consistent with the template's order after padding
-    plan = scripting.beat_plan(tpl, len(scenes))
-    for s, beat_id in zip(scenes, plan):
-        s["beat"] = beat_id
     separate_hook = hook_override or (rng.choice(bank["hook"]) if bank.get("hook") else None)
     if separate_hook:
         hook_line = separate_hook
         # the hook must be spoken inside the first 8 words: open with it verbatim
-        first["text"] = hook_line.rstrip(".") + ". " + first["text"]
+        # (unless the line already opens with it - no doubled hook)
+        hn = " ".join(validator.words(hook_line))
+        fn = " ".join(validator.words(first["text"]))
+        if not fn.startswith(hn):
+            first["text"] = hook_line.rstrip(".") + ". " + first["text"]
     else:
         # templates whose first beat is the claim/question/address: that line is the hook
         hook_line = " ".join(first["text"].split()[:scripting.HOOK_WORDS]).rstrip(".،")

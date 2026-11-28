@@ -178,16 +178,37 @@ def validate(script, template_id=None, durations=None):
                 "وزّع السطور على البيوت: %s." %
                 " ← ".join(b["label_ar"] for b in tpl["beats"])))
         else:
-            plan = scripting.beat_plan(tpl, len(scenes))
-            for idx, (scene, beat_id) in enumerate(zip(scenes, plan)):
-                beat = next(b for b in tpl["beats"] if b["id"] == beat_id)
-                given = scene.get("beat")
-                if given and given != beat_id:
+            order = [b["id"] for b in tpl["beats"]]
+            by_id = {b["id"]: b for b in tpl["beats"]}
+            tagged = [s.get("beat") for s in scenes if s.get("beat")]
+            if tagged:
+                idxs = [order.index(b) if b in order else -1 for b in tagged]
+                if any(i < 0 for i in idxs):
+                    issues.append(_issue("beat_unknown", "error",
+                                         "في سطر معلّم ببيت مش موجود في القالب.",
+                                         "استخدم بيوت القالب بس."))
+                elif idxs != sorted(idxs):
                     issues.append(_issue(
-                        "beat_mismatch", "warning",
-                        "السطر %d معلّم «%s» ومكانه في القالب «%s»." %
-                        (idx + 1, given, beat_id),
-                        "رتّب السطور حسب ترتيب البيوت."))
+                        "beat_order", "error",
+                        "ترتيب البيوت مقلوب: %s." % " <- ".join(
+                            by_id[b]["label_ar"] for b in tagged if b in by_id),
+                        "رتّب السطور حسب ترتيب بيوت القالب."))
+                counts = {}
+                for b in tagged:
+                    counts[b] = counts.get(b, 0) + 1
+                for bid, n in counts.items():
+                    b = by_id.get(bid)
+                    if b and (n < b["min_lines"] or n > b["max_lines"]):
+                        issues.append(_issue(
+                            "beat_lines", "warning",
+                            "بيت «%s» فيه %d سطر، والقالب عايز %d-%d." %
+                            (b["label_ar"], n, b["min_lines"], b["max_lines"])))
+            plan = scripting.beat_plan(tpl, len(scenes))
+            for idx, scene in enumerate(scenes):
+                beat_id = scene.get("beat") or (plan[idx] if idx < len(plan) else None)
+                beat = by_id.get(beat_id)
+                if not beat:
+                    continue
                 wc = len(words(scene.get("text", "")))
                 wlo, whi = beat["words"]
                 if wc and (wc < wlo or wc > whi):
