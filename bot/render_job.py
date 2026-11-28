@@ -56,7 +56,7 @@ QUALITY = {
     "standard": {"width": 720, "height": 1280, "label_ar": "عادي", "cap_mb": 24, "crf": 30},
     "high": {"width": 1080, "height": 1920, "label_ar": "عالي", "cap_mb": 40, "crf": 28},
 }
-DEFAULT_QUALITY = "fast"  # 720p render was killed on the free tier (test 41ced40d); fast until fixed
+DEFAULT_QUALITY = "standard"
 
 
 def norm_quality(q):

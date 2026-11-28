@@ -311,7 +311,7 @@ def draw_caption(base, text, style, highlight_idx=None):
                 widest = max(d.textlength(l, font=font, direction=direction) for l in lns)
                 d.rounded_rectangle([(W - widest) / 2 - b["pad"], y0 - b["pad"] * 0.6,
                                      (W + widest) / 2 + b["pad"],
-                                     y0 + (n - 1) * lh + sz * 1.5],
+                                     y0 + (n - 1) * lh + sz * 1.5 + b["pad"] * 0.6],
                                     radius=b["radius"], fill=b["fill"])
             for i, ln in enumerate(lns):
                 ly = y0 + i * lh
